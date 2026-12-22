@@ -346,12 +346,13 @@ function freeMeeples(p){const u=G.ui;return p.pieces-(u.mode==='mine'&&G.cur===p
 function renderHand(){const el=$('#hand3');const p=handOwner();if(!p){el.innerHTML='';el.__peek=0;return;}
  const sel=G.ui&&G.ui.mode==='mine'&&G.cur===p.id?G.ui.sel||{}:{};const shown=p.tools.map((c,k)=>[c,k]).filter(([c])=>!(c.id in sel));const n=shown.length;
  const fm=freeMeeples(p),myTurn=G.cur===p.id&&G.ui.mode==='mine';
- let h=`<div class="hlbl">${esc(p.name)}の手札 ${p.tools.length}/${handMax(p)}</div>`;
  const sellMode=G.cur===p.id&&G.ui.mode==='sell'&&!sellBanned(p);
+ let h=`<div class="hlbl">${sellMode?`${esc(p.name)}の宝石`:`${esc(p.name)}の手札 ${p.tools.length}/${handMax(p)}`}</div>`;
  if(sellMode)h+=`<div class="gtoks">${p.gems.map((n,t)=>{const a=n-(G.ui.sell[t]||0);return t===DIA?`<div class="gtok nosell" data-act="nosell" aria-label="ダイヤ（売れない）${n}個"><img src="${artU('gi',t,64)}" alt="" draggable="false"><b>${n}</b><i>売れない</i></div>`:`<div class="gtok ${a>0?'live':''}" data-drag="gem" data-v="${t}" aria-label="${GEMS[t].n} 残り${a}"><img src="${artU('gi',t,64)}" alt="" draggable="false"><b>${a}</b></div>`;}).join('')}</div>`;
  else h+=`<div class="mtok ${myTurn&&fm>0?'live':''}" data-drag="meeple" style="--pc:${p.color}" aria-label="鉱夫コマ 残り${fm}"><i></i><b>${fm}</b><small>鉱夫</small></div>`;
- h+=n?shown.map(([c,k],j)=>{const rot=(j-(n-1)/2)*5;return `<div class="hcard" data-drag="card" data-v="${k}" style="--r:${rot}deg;--i:${j}" role="button" tabindex="0" aria-label="${TOOLS[c.key].n}：${esc(TOOLS[c.key].d)}"><img src="${artU('tool',c.key)}" alt="" draggable="false"></div>`;}).join(''):`<div class="hempty">${p.tools.length?'手札はすべて盤上にセット中':'手札の道具はありません'}</div>`;
- el.innerHTML=h;const card=el.querySelector('.hcard');el.__peek=card?Math.round(card.offsetWidth*1.406*0.3)+6:34;el.style.setProperty('--peek',el.__peek+'px');}
+// 換金中は道具を使わないので、宝石が見えるよう道具カードを出さない
+ if(!sellMode)h+=n?shown.map(([c,k],j)=>{const rot=(j-(n-1)/2)*5;return `<div class="hcard" data-drag="card" data-v="${k}" style="--r:${rot}deg;--i:${j}" role="button" tabindex="0" aria-label="${TOOLS[c.key].n}：${esc(TOOLS[c.key].d)}"><img src="${artU('tool',c.key)}" alt="" draggable="false"></div>`;}).join(''):`<div class="hempty">${p.tools.length?'手札はすべて盤上にセット中':'手札の道具はありません'}</div>`;
+ el.innerHTML=h;el.classList.toggle('selling',sellMode);const card=el.querySelector('.hcard');el.__peek=card?Math.round(card.offsetWidth*1.406*0.3)+6:34;el.style.setProperty('--peek',el.__peek+'px');}
 // ============ ドラッグ操作（手札・コマ・売り場） ============
 let DR=null,DRAG_END=0;
 document.addEventListener('dragstart',e=>{if(e.target.closest&&e.target.closest('#hand3,#stage'))e.preventDefault();});

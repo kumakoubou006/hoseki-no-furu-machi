@@ -125,6 +125,9 @@ body.lite *{animation-duration:.01s!important}
 .lvsel{min-height:36px;padding:4px 6px;font-size:13px;max-width:96px;background:#0e0a1c;border:1px solid var(--line);border-radius:10px;color:var(--text)}
 .btn.resume{display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.2}.btn.resume small{font-size:11px;font-weight:400;opacity:.85}
 .statgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:4px 0 10px}.statgrid>div{background:#ffffff08;border:1px solid var(--line);border-radius:10px;padding:8px 4px;text-align:center;display:flex;flex-direction:column}.statgrid b{font-size:22px;color:var(--gold)}.statgrid small{font-size:11px;color:var(--mut)}
+/* 下のパネルの高さを固定（中身で高さが変わって盤面がずれないように） */
+@media (orientation:portrait){#sheet:not(.min){height:min(50vh,540px)}}
+@media (orientation:portrait) and (max-width:700px){#sheet:not(.min){height:min(44vh,440px)}}
 </style>
 </head>
 <body>
