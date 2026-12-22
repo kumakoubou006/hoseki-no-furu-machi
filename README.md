@@ -15,6 +15,11 @@
 - `ogp.png` … X などで共有したときに表示されるカード画像（1200×630）。
 - イラスト・カード・盤面はすべて canvas で生成、BGMと効果音は Web Audio で合成しています（外部の画像・音声素材は使っていません）。
 
+## 開発
+
+- ソースは `src/`、自動テストは `tests/` にあります。`python3 src/build.py` で組み立て、できた `src/index3d.html` をルートの `index.html` にします（くわしくは `CLAUDE.md`）。
+- 組み立てには Python 3 と `fonttools`・`brotli`（フォントの縮小用）が必要です。テストには Node.js と Playwright を使います。
+
 ## 同梱しているライブラリとフォント
 
 | 名前 | バージョン | ライセンス | 入手元 |

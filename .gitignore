@@ -1,0 +1,5 @@
+src/index3d.html
+src/engine_processed.js
+__pycache__/
+node_modules/
+*.png.tmp
