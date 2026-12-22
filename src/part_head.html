@@ -120,6 +120,11 @@ body.lite *{animation-duration:.01s!important}
 .sharebtns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:6px 0 10px}.sharebtns .btn{padding:8px 6px;font-size:13px}
 .chk{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mut);margin:4px 0}.chk input{width:18px;height:18px;accent-color:var(--gold)}
 @media (orientation:landscape) and (max-height:560px){.logo-wrap{margin:2vh 0 4px}.home .logo{font-size:38px}.logo-gems .gi{width:22px!important;height:22px!important}.home .tag{margin:2px 0 8px}.homebtns{grid-template-columns:1fr 1fr;max-width:560px}.btn.big{min-height:46px}.homefoot{padding-top:10px}}
+#tmr{position:absolute;left:50%;top:calc(var(--hudh,90px) + 6px);transform:translateX(-50%);display:none;background:#120c22e8;border:1px solid var(--line);border-radius:999px;padding:3px 12px;font-size:12px;z-index:7;pointer-events:none;white-space:nowrap}
+#tmr.show{display:block}#tmr.low{border-color:var(--bad);color:#ffb3bf;animation:pop .5s infinite alternate}#tmr b{font-size:14px}
+.lvsel{min-height:36px;padding:4px 6px;font-size:13px;max-width:96px;background:#0e0a1c;border:1px solid var(--line);border-radius:10px;color:var(--text)}
+.btn.resume{display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.2}.btn.resume small{font-size:11px;font-weight:400;opacity:.85}
+.statgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:4px 0 10px}.statgrid>div{background:#ffffff08;border:1px solid var(--line);border-radius:10px;padding:8px 4px;text-align:center;display:flex;flex-direction:column}.statgrid b{font-size:22px;color:var(--gold)}.statgrid small{font-size:11px;color:var(--mut)}
 </style>
 </head>
 <body>
@@ -398,7 +403,7 @@ body.dragmode #sheet{opacity:.55}
 .scroll{overflow-x:auto}
 </style>
 <div id="game" hidden>
- <div id="stage"><div id="labels"></div><div id="rollui"></div><div id="play"></div><div id="hand3"></div><div id="toast"></div><div id="peek"></div><div id="banner"></div><div id="turnb"></div><div id="rtitle"></div><div id="tut"></div><div id="zoomui"><button class="btn round" data-act="zoom" data-v="1" aria-label="拡大">＋</button><button class="btn round" data-act="zoom" data-v="-1" aria-label="縮小">−</button><button class="btn round" data-act="zoom" data-v="0" aria-label="全体表示" style="font-size:12px">全体</button></div><div id="fallback"></div><div id="hud"></div></div>
+ <div id="stage"><div id="labels"></div><div id="rollui"></div><div id="play"></div><div id="hand3"></div><div id="toast"></div><div id="peek"></div><div id="banner"></div><div id="turnb"></div><div id="tmr"></div><div id="rtitle"></div><div id="tut"></div><div id="zoomui"><button class="btn round" data-act="zoom" data-v="1" aria-label="拡大">＋</button><button class="btn round" data-act="zoom" data-v="-1" aria-label="縮小">−</button><button class="btn round" data-act="zoom" data-v="0" aria-label="全体表示" style="font-size:12px">全体</button></div><div id="fallback"></div><div id="hud"></div></div>
  <div id="sheet"><div class="grab"><button class="handle" data-act="sheet" aria-label="パネルを開閉"><span></span></button><div class="tabs" id="tabs"></div></div><div id="sc"></div></div>
 </div>
 <div id="modal"></div>

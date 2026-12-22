@@ -28,7 +28,7 @@ function renderSetup(){
  el.innerHTML=`<div class="inner"><h1 class="logo t">宝石の降る街</h1><p class="tag">天井に宝石が実る地下都市。掘るか、退くか。</p>
  <div class="card-panel"><div class="lbl">プレイ人数</div><div class="row">${[2,3,4].map(n=>`<button class="btn ${SETUP.n==n?'on':''}" data-act="np" data-v="${n}" style="flex:1">${n}人</button>`).join('')}</div>
  <div class="lbl">プレイヤー（タップで人間／CPUを切替）</div>
- ${SETUP.slots.slice(0,SETUP.n).map((s,i)=>`<div class="slotrow" style="--pc:${COLORS[i]}"><span class="pdot"></span><input type="text" id="pname${i}" data-chg="sname" data-v="${i}" value="${esc(s.name)}" maxlength="8" aria-label="プレイヤー${i+1}の名前"><button class="btn sm ${s.cpu?'':'on'}" data-act="scpu" data-v="${i}" style="min-width:76px">${s.cpu?'CPU':'人間'}</button></div>`).join('')}
+ ${SETUP.slots.slice(0,SETUP.n).map((s,i)=>`<div class="slotrow" style="--pc:${COLORS[i]}"><span class="pdot"></span><input type="text" id="pname${i}" data-chg="sname" data-v="${i}" value="${esc(s.name)}" maxlength="8" aria-label="プレイヤー${i+1}の名前"><button class="btn sm ${s.cpu?'':'on'}" data-act="scpu" data-v="${i}" style="min-width:64px">${s.cpu?'CPU':'人間'}</button>${s.cpu?`<select class="lvsel" data-chg="slv" data-v="${i}" aria-label="CPUの強さ">${['やさしい','ふつう','つよい'].map((l,k)=>`<option value="${k}" ${(s.lvl==null?1:s.lvl)==k?'selected':''}>${l}</option>`).join('')}</select>`:''}</div>`).join('')}
  <div class="lbl">勝利条件の数値（調整用）</div>
  <div class="row wincfg"><select data-chg="sgold" aria-label="宝石成金の金貨">${[20,25,30,35].map(v=>`<option value="${v}" ${SETUP.gold==v?'selected':''}>成金 ${v}枚</option>`).join('')}</select><select data-chg="scol" aria-label="ジュエラーの宝石の数">${[9,10,11,12].map(v=>`<option value="${v}" ${SETUP.col==v?'selected':''}>宝石 ${v}個</option>`).join('')}</select><select data-chg="smono" aria-label="市場独占の数">${[6,7,8].map(v=>`<option value="${v}" ${SETUP.mono==v?'selected':''}>独占 ${v}個</option>`).join('')}</select><select data-chg="str" aria-label="名誉探窟家のお宝の数">${[2,3,4].map(v=>`<option value="${v}" ${SETUP.tr==v?'selected':''}>お宝 ${v}つ</option>`).join('')}</select></div>
  <div class="row" style="margin-top:14px"><button class="btn ghost" data-act="rules">ルール</button><button class="btn primary" data-act="start" style="flex:1">街へ降りる</button></div></div>
@@ -225,7 +225,7 @@ async function handle(a,v){
  if(a==='titlebgm'){auInit();auSet('bgm',!AU.on.bgm);render();return;}
  if(a==='np'){SETUP.n=+v;render();return;}
  if(a==='scpu'){SETUP.slots[+v].cpu=!SETUP.slots[+v].cpu;render();return;}
- if(a==='start'){auInit();WIN_GOLD=SETUP.gold;JEWEL_NEED=SETUP.col;MONO_NEED=SETUP.mono;TREASURE_WIN=SETUP.tr;const sl=SETUP.slots.slice(0,SETUP.n).map((s,i)=>{const el=document.getElementById('pname'+i);return {name:(el&&el.value.trim())||s.name,cpu:s.cpu};});
+ if(a==='start'){auInit();WIN_GOLD=SETUP.gold;JEWEL_NEED=SETUP.col;MONO_NEED=SETUP.mono;TREASURE_WIN=SETUP.tr;const sl=SETUP.slots.slice(0,SETUP.n).map((s,i)=>{const el=document.getElementById('pname'+i);return {name:(el&&el.value.trim())||s.name,cpu:s.cpu,lvl:s.lvl==null?1:s.lvl};});
   await waitFonts();newGame(sl);if(BUILT){location.hash='';}render();gameLoop();return;}
  if(a==='rules'){showRules();return;}
  if(a==='again'){GID++;M=null;renderModal();restartToTitle();return;}
@@ -311,6 +311,8 @@ function onChange(e){const el=e.target,c=el.dataset&&el.dataset.chg;if(!c)return
  if(c==='sgold'){SETUP.gold=+el.value;render();return;}
  if(c==='scol'){SETUP.col=+el.value;render();return;}
  if(c==='str'){SETUP.tr=+el.value;render();return;}
+ if(c==='slv'){SETUP.slots[+el.dataset.v].lvl=+el.value;return;}
+ if(c==='stlim'){SETUP.tlim=+el.value;render();if(NET.role==='host')sendLobby();return;}
  if(c==='smono'){SETUP.mono=+el.value;render();return;}
  if(c==='opt'&&G&&G.ui.mode==='mine'){const o=G.ui.sel[el.dataset.id];if(o){o[el.dataset.f]=+el.value;render();}}}
 document.addEventListener('click',onClick);

@@ -4,9 +4,15 @@ const S3={ok:false,ds:[],anims:[],fxSeen:0,texCache:{},zoom:1,pan:[0,0],hudH:0,s
 let LO=null;
 const TEX=c=>{const k=c.__k||(c.__k=Math.random());if(!S3.texCache[k]){const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;t.anisotropy=8;S3.texCache[k]=t;}return S3.texCache[k];};
 function texArt(kind,a,b){return TEX(artC(kind,a,b));}
-function makeLayout(n){const W=Math.max(n*COLW+1.2,14);return {n,W,z0:-5.5,zEnd:18.3,trZ:16.62,colX:i=>(i-(n-1)/2)*COLW,gemZ:-3.65,tileZ:-0.3,gndZ:3.0,diceZ:6.75,row2Z:9.75,shopZ:12.95,
+function makeLayout(n,wide){const W=Math.max(n*COLW+1.2,14);const L={n,W,wide:false,z0:-5.5,zEnd:18.3,trZ:16.62,colX:i=>(i-(n-1)/2)*COLW,gemZ:-3.65,tileZ:-0.3,gndZ:3.0,diceZ:6.75,row2Z:9.75,shopZ:12.95,
  diceX:t=>-W/2+1.55+t*2.3,dieP:t=>[-W/2+1.55+t*2.3-0.45,6.65],matZ:-7.45,matD:3.0,zTop:-9.05,eventX:W/2-1.6,slotX:k=>-W/2+1.4+k*2.1,
- deckP:k=>k===2?[-W/2+1.4,12.95]:[W/2-1.4-(1-k)*2.1,9.75],shopX:i=>-W/2+4.2+i*2.6,exL:-W/2+5.6+1.15,exR:W/2-3.5-1.15,exZ:9.75,poolL:-W/2+4.2+2*2.6+1.25,poolR:W/2-0.35,trX:i=>-W/2+4.2+i*2.6,trDeckX:-W/2+1.4,diaX:Math.min(-W/2+1.55+4*2.3,W/2-1.6-2.0),stockX:t=>t===DIA?Math.min(-W/2+1.55+4*2.3,W/2-1.6-2.0):-W/2+1.55+t*2.3+0.5};}
+ deckP:k=>k===2?[-W/2+1.4,12.95]:[W/2-1.4-(1-k)*2.1,9.75],shopX:i=>-W/2+4.2+i*2.6,exL:-W/2+5.6+1.15,exR:W/2-3.5-1.15,exZ:9.75,poolL:-W/2+4.2+2*2.6+1.25,poolR:W/2-0.35,trX:i=>-W/2+4.2+i*2.6,trDeckX:-W/2+1.4,diaX:Math.min(-W/2+1.55+4*2.3,W/2-1.6-2.0),stockX:t=>t===DIA?Math.min(-W/2+1.55+4*2.3,W/2-1.6-2.0):-W/2+1.55+t*2.3+0.5};
+ L.xMin=-W/2;L.xMax=W/2;L.sideMin=-W/2;L.sideMax=W/2;
+ if(wide){ // 横長：道具売り場とお宝の間を盤面の右へ
+  const SX=W+0.8;L.wide=true;L.zEnd=11.7;L.shopZ=0.9;L.trZ=6.1;L.xMax=W/2+SX;L.sideMin=W/2+0.4;L.sideMax=L.xMax;
+  L.shopX=i=>-W/2+4.2+i*2.6+SX;L.trX=i=>-W/2+4.2+i*2.6+SX;L.trDeckX=-W/2+1.4+SX;L.poolL+=SX;L.poolR+=SX;
+  const dp=L.deckP;L.deckP=k=>k===2?[-W/2+1.4+SX,L.shopZ]:dp(k);}
+ return L;}
 
 function init3D(){
  if(!window.THREE){document.getElementById('fallback').style.display='flex';return;}
@@ -34,30 +40,31 @@ function mat(c,o={}){return new THREE.MeshStandardMaterial(Object.assign({color:
 
 // ---- ボードのイラスト ----
 function boardArt(L){
- const W=L.W,D=L.zEnd-L.z0,P=Math.floor(Math.min(140,2048/Math.max(W,D)));
- const [c,x]=cv(Math.round(W*P),Math.round(D*P));const U=v=>(v+W/2)*P,V=z=>(z-L.z0)*P,R=rng(91);
- const yC=V(-2.25),yS=V(1.5),yM=V(4.6),w=c.width,h=c.height;
+ const W=L.W,WT=L.xMax-L.xMin,D=L.zEnd-L.z0,P=Math.floor(Math.min(140,2048/Math.max(WT,D)));
+ const [c,x]=cv(Math.round(WT*P),Math.round(D*P));const U=v=>(v-L.xMin)*P,V=z=>(z-L.z0)*P,R=rng(91);
+ const yC=V(-2.25),yS=V(1.5),yM=V(4.6),w=c.width,h=c.height,mw=Math.round(W*P);
+ const sx0=L.wide?U(L.sideMin)+P*0.15:P*0.3,saw=L.wide?w-P*0.3-sx0:w-P*0.6,shopBot=L.wide?V(L.trZ-CARD_H/2-0.62)-P*0.35:h-P*0.3,trBot=L.wide?V(L.trZ+CARD_H/2+0.7):h-P*0.3;
  // 天井
- let g=x.createLinearGradient(0,0,0,yC);g.addColorStop(0,'#1b1233');g.addColorStop(1,'#3a2a5e');x.fillStyle=g;x.fillRect(0,0,w,yC);
- for(let i=0;i<90;i++){x.fillStyle=`rgba(0,0,0,${0.1+R()*0.15})`;x.beginPath();x.arc(R()*w,R()*yC,8+R()*40,0,7);x.fill();}
- for(let i=0;i<Math.round(W*7);i++){const t=Math.floor(R()*4),px=R()*w,len=(0.25+R()*0.9)*P,wd=(0.05+R()*0.12)*P,py=R()*yC*0.35;
+ let g=x.createLinearGradient(0,0,0,yC);g.addColorStop(0,'#1b1233');g.addColorStop(1,'#3a2a5e');x.fillStyle=g;x.fillRect(0,0,mw,yC);
+ for(let i=0;i<90;i++){x.fillStyle=`rgba(0,0,0,${0.1+R()*0.15})`;x.beginPath();x.arc(R()*mw,R()*yC,8+R()*40,0,7);x.fill();}
+ for(let i=0;i<Math.round(W*7);i++){const t=Math.floor(R()*4),px=R()*mw,len=(0.25+R()*0.9)*P,wd=(0.05+R()*0.12)*P,py=R()*yC*0.35;
   x.save();x.shadowColor=GEMS[t].c;x.shadowBlur=P*0.25;x.globalAlpha=0.45+R()*0.45;const gg=x.createLinearGradient(px,py,px,py+len);gg.addColorStop(0,GEMS[t].lt);gg.addColorStop(1,GEMS[t].c);x.fillStyle=gg;
   x.beginPath();x.moveTo(px-wd,py);x.lineTo(px+wd,py);x.lineTo(px,py+len);x.closePath();x.fill();x.restore();}
- for(let i=0;i<Math.round(W*2);i++)sparkle(x,R()*w,R()*yC,P*(0.04+R()*0.08));
+ for(let i=0;i<Math.round(W*2);i++)sparkle(x,R()*mw,R()*yC,P*(0.04+R()*0.08));
  // 地下都市
- g=x.createLinearGradient(0,yC,0,yS);g.addColorStop(0,'#2a1d44');g.addColorStop(1,'#3d2a3a');x.fillStyle=g;x.fillRect(0,yC,w,yS-yC);
- const lg=x.createRadialGradient(w/2,yS,10,w/2,yS,w*0.7);lg.addColorStop(0,'rgba(255,170,90,.35)');lg.addColorStop(1,'rgba(255,170,90,0)');x.fillStyle=lg;x.fillRect(0,yC,w,yS-yC);
- [['#2f2148',0.55],['#241938',0.75],['#1a1229',0.95]].forEach(([col,k],li)=>{for(let px=-20;px<w;){const bw=(0.35+R()*0.6)*P,bh=(0.4+R()*1.6*k)*P,base=yC+(yS-yC)*k+P*0.25;x.fillStyle=col;x.fillRect(px,base-bh,bw,bh+P);
+ g=x.createLinearGradient(0,yC,0,yS);g.addColorStop(0,'#2a1d44');g.addColorStop(1,'#3d2a3a');x.fillStyle=g;x.fillRect(0,yC,mw,yS-yC);
+ const lg=x.createRadialGradient(mw/2,yS,10,mw/2,yS,mw*0.7);lg.addColorStop(0,'rgba(255,170,90,.35)');lg.addColorStop(1,'rgba(255,170,90,0)');x.fillStyle=lg;x.fillRect(0,yC,mw,yS-yC);
+ [['#2f2148',0.55],['#241938',0.75],['#1a1229',0.95]].forEach(([col,k],li)=>{for(let px=-20;px<mw;){const bw=(0.35+R()*0.6)*P,bh=(0.4+R()*1.6*k)*P,base=yC+(yS-yC)*k+P*0.25;x.fillStyle=col;x.fillRect(px,base-bh,bw,bh+P);
   if(R()>.35){x.beginPath();x.moveTo(px-3,base-bh);x.lineTo(px+bw/2,base-bh-(0.2+R()*0.3)*P);x.lineTo(px+bw+3,base-bh);x.fill();}
   for(let wy=base-bh+P*0.12;wy<base-P*0.1;wy+=P*0.2)for(let wx=px+P*0.07;wx<px+bw-P*0.1;wx+=P*0.15)if(R()>.55){x.fillStyle=`rgba(255,${190+R()*40},100,${0.45+li*0.18})`;x.fillRect(wx,wy,P*0.06,P*0.08);x.fillStyle=col;}
   px+=bw+R()*P*0.15;}});
  // 地層
- let yy=yS;while(yy<yM){const hh=(0.25+R()*0.45)*P;x.fillStyle=['#7a5232','#5e3c22','#8c6038','#4a2e1a','#6a4428'][Math.floor(R()*5)];x.beginPath();x.moveTo(0,yy);for(let k=0;k<=12;k++)x.lineTo(k*w/12,yy+(R()-.5)*P*0.12);x.lineTo(w,yy+hh+P*0.1);x.lineTo(0,yy+hh+P*0.1);x.closePath();x.fill();yy+=hh;}
- for(let i=0;i<Math.round(W*40);i++){x.fillStyle=`rgba(${R()>.5?'230,210,180':'20,10,5'},${0.15+R()*0.3})`;x.beginPath();x.ellipse(R()*w,yS+R()*(yM-yS),P*(0.02+R()*0.06),P*(0.02+R()*0.04),R()*3,0,7);x.fill();}
+ let yy=yS;while(yy<yM){const hh=(0.25+R()*0.45)*P;x.fillStyle=['#7a5232','#5e3c22','#8c6038','#4a2e1a','#6a4428'][Math.floor(R()*5)];x.beginPath();x.moveTo(0,yy);for(let k=0;k<=12;k++)x.lineTo(k*mw/12,yy+(R()-.5)*P*0.12);x.lineTo(mw,yy+hh+P*0.1);x.lineTo(0,yy+hh+P*0.1);x.closePath();x.fill();yy+=hh;}
+ for(let i=0;i<Math.round(W*40);i++){x.fillStyle=`rgba(${R()>.5?'230,210,180':'20,10,5'},${0.15+R()*0.3})`;x.beginPath();x.ellipse(R()*mw,yS+R()*(yM-yS),P*(0.02+R()*0.06),P*(0.02+R()*0.04),R()*3,0,7);x.fill();}
  // 相場エリア（真鍮と木の盤）
- g=x.createLinearGradient(0,yM,0,h);g.addColorStop(0,'#3a2817');g.addColorStop(1,'#22160c');x.fillStyle=g;x.fillRect(0,yM,w,h-yM);
- for(let i=0;i<60;i++){x.strokeStyle=`rgba(0,0,0,${0.08+R()*0.1})`;x.lineWidth=1+R()*2;x.beginPath();const yy2=yM+R()*(h-yM);x.moveTo(0,yy2);x.bezierCurveTo(w*0.3,yy2+(R()-.5)*20,w*0.6,yy2+(R()-.5)*20,w,yy2);x.stroke();}
- x.fillStyle='#d9ad55';x.fillRect(0,yM-P*0.04,w,P*0.08);
+ g=x.createLinearGradient(0,yM,0,h);g.addColorStop(0,'#3a2817');g.addColorStop(1,'#22160c');x.fillStyle=g;x.fillRect(0,yM,mw,h-yM);
+ for(let i=0;i<60;i++){x.strokeStyle=`rgba(0,0,0,${0.08+R()*0.1})`;x.lineWidth=1+R()*2;x.beginPath();const yy2=yM+R()*(h-yM);x.moveTo(0,yy2);x.bezierCurveTo(mw*0.3,yy2+(R()-.5)*20,mw*0.6,yy2+(R()-.5)*20,mw,yy2);x.stroke();}
+ x.fillStyle='#d9ad55';x.fillRect(0,yM-P*0.04,mw,P*0.08);
  const label=(t,cx,cy,sz,col='#f3e2c0',font=FB,weight='bold')=>{x.font=`${font===FT?'900':weight} ${sz*P}px ${font}`;x.textAlign='center';x.textBaseline='middle';x.fillStyle='rgba(0,0,0,.55)';x.fillText(t,cx+2,cy+2);x.fillStyle=col;x.fillText(t,cx,cy);};
  const slot=(cx,cz,sw,sh,col='rgba(255,226,160,.75)',fill='rgba(0,0,0,.28)')=>{x.save();rr(x,U(cx)-sw*P/2,V(cz)-sh*P/2,sw*P,sh*P,P*0.12);x.fillStyle=fill;x.fill();x.setLineDash([P*0.12,P*0.08]);x.lineWidth=P*0.035;x.strokeStyle=col;x.stroke();x.restore();};
  // 帯の見出し（左端）
@@ -84,19 +91,22 @@ function boardArt(L){
  {const ex0=L.exL,ex1=L.exR,ew=ex1-ex0;x.save();rr(x,U(ex0),V(L.exZ-1.25),ew*P,2.5*P,P*0.18);const eg=x.createLinearGradient(0,V(L.exZ-1.25),0,V(L.exZ+1.25));eg.addColorStop(0,'#4a3512');eg.addColorStop(1,'#2a1d08');x.fillStyle=eg;x.fill();x.lineWidth=P*0.05;x.strokeStyle='#f4c65c';x.stroke();
   x.setLineDash([P*0.08,P*0.06]);x.lineWidth=P*0.02;x.strokeStyle='rgba(244,198,92,.45)';x.beginPath();x.moveTo(U(ex0+ew/2),V(L.exZ-1.0));x.lineTo(U(ex0+ew/2),V(L.exZ+1.0));x.moveTo(U(ex0+0.15),V(L.exZ+0.05));x.lineTo(U(ex1-0.15),V(L.exZ+0.05));x.stroke();x.restore();
   label('換金所',U(ex0+ew/2),V(L.exZ-1.48),0.22,'#ffe7b0',FT,'');label('宝石を置いて「確定」',U(ex0+ew/2),V(L.exZ+1.45),0.15,'#f3e2c0');}
+ if(L.wide){const sg=x.createLinearGradient(0,0,0,h);sg.addColorStop(0,'#2c1d10');sg.addColorStop(1,'#1a1009');x.fillStyle=sg;x.fillRect(mw,0,w-mw,h);
+  for(let i=0;i<50;i++){x.strokeStyle=`rgba(0,0,0,${0.08+R()*0.1})`;x.lineWidth=1+R()*2;x.beginPath();const yy2=R()*h;x.moveTo(mw,yy2);x.bezierCurveTo(mw+(w-mw)*0.3,yy2+(R()-.5)*20,mw+(w-mw)*0.6,yy2+(R()-.5)*20,w,yy2);x.stroke();}
+  x.fillStyle='#d9ad55';x.fillRect(mw+P*0.15,0,P*0.08,h);}
  // 道具売り場
- const sy=V(L.shopZ-CARD_H/2-0.62);x.fillStyle='rgba(120,70,20,.35)';x.fillRect(P*0.3,sy,w-P*0.6,h-sy-P*0.3);
- x.save();x.fillStyle='#7a2b2b';x.beginPath();const aw=w-P*0.6;for(let k=0;k<=12;k++){const ax=P*0.3+aw*k/12;x.lineTo(ax,sy);x.lineTo(ax+aw/24,sy+P*0.22);}x.lineTo(P*0.3+aw,sy);x.closePath();x.fill();
- for(let k=0;k<12;k+=2){x.fillStyle='#f0e2c0';x.fillRect(P*0.3+aw*k/12,sy-P*0.08,aw/12,P*0.08);}x.restore();
+ const sy=V(L.shopZ-CARD_H/2-0.62);x.fillStyle='rgba(120,70,20,.35)';x.fillRect(sx0,sy,saw,shopBot-sy);
+ x.save();x.fillStyle='#7a2b2b';x.beginPath();const aw=saw;for(let k=0;k<=12;k++){const ax=sx0+aw*k/12;x.lineTo(ax,sy);x.lineTo(ax+aw/24,sy+P*0.22);}x.lineTo(sx0+aw,sy);x.closePath();x.fill();
+ for(let k=0;k<12;k+=2){x.fillStyle='#f0e2c0';x.fillRect(sx0+aw*k/12,sy-P*0.08,aw/12,P*0.08);}x.restore();
  label('道具売り場',U(L.shopX(1)),V(L.shopZ-CARD_H/2-0.38),0.26,'#ffe7b0',FT,'');
  for(let i=0;i<3;i++){slot(L.shopX(i),L.shopZ,CARD_W+0.2,CARD_H+0.2,'rgba(255,214,120,.9)','rgba(40,20,5,.4)');}
  label('タップで選択・長押しで効果',U(L.shopX(1)),V(L.shopZ+CARD_H/2+0.3),0.16,'#f3e2c0');
  {const p0=L.poolL,p1=L.poolR,pw=p1-p0;x.save();rr(x,U(p0),V(L.shopZ-1.2),pw*P,2.4*P,P*0.2);x.fillStyle='rgba(30,22,50,.55)';x.fill();x.lineWidth=P*0.04;x.strokeStyle='#b8a8ff';x.setLineDash([P*0.1,P*0.07]);x.stroke();x.restore();
   label('鉱夫置き場',U(p0+pw/2),V(L.shopZ-1.42),0.2,'#d8ceff',FT,'');label('タップで雇用',U(p0+pw/2),V(L.shopZ+1.42),0.15,'#cfc4ff');}
  // お宝の間
- {const ty=V(L.trZ-CARD_H/2-0.62);x.save();const vg=x.createLinearGradient(0,ty,0,h);vg.addColorStop(0,'#5a1630');vg.addColorStop(1,'#2a0816');x.fillStyle=vg;x.fillRect(P*0.3,ty,w-P*0.6,h-ty-P*0.3);
-  x.strokeStyle='rgba(244,198,92,.10)';x.lineWidth=P*0.02;for(let k=-h;k<w;k+=P*0.35){x.beginPath();x.moveTo(k,ty);x.lineTo(k+(h-ty),h);x.stroke();}
-  x.fillStyle='#f4c65c';x.fillRect(P*0.3,ty-P*0.04,w-P*0.6,P*0.08);x.restore();
+ {const ty=V(L.trZ-CARD_H/2-0.62);x.save();const vg=x.createLinearGradient(0,ty,0,trBot);vg.addColorStop(0,'#5a1630');vg.addColorStop(1,'#2a0816');x.fillStyle=vg;x.fillRect(sx0,ty,saw,trBot-ty);
+  x.beginPath();x.rect(sx0,ty,saw,trBot-ty);x.clip();x.strokeStyle='rgba(244,198,92,.10)';x.lineWidth=P*0.02;for(let k=sx0-h;k<w;k+=P*0.35){x.beginPath();x.moveTo(k,ty);x.lineTo(k+(h-ty),h);x.stroke();}x.restore();x.save();
+  x.fillStyle='#f4c65c';x.fillRect(sx0,ty-P*0.04,saw,P*0.08);x.restore();
   label('お宝の間',U(L.trX(1)),V(L.trZ-CARD_H/2-0.38),0.26,'#ffe7b0',FT,'');
   slot(L.trDeckX,L.trZ,CARD_W+0.2,CARD_H+0.2,'rgba(244,198,92,.7)','rgba(40,5,20,.45)');label('お宝山札',U(L.trDeckX),V(L.trZ-CARD_H/2-0.25),0.18,'#ffd9e4');
   for(let i=0;i<TR_SHOW;i++)slot(L.trX(i),L.trZ,CARD_W+0.2,CARD_H+0.2,'rgba(255,214,120,.9)','rgba(40,5,20,.45)');
@@ -151,14 +161,14 @@ function makeD4(t){const geo=new THREE.TetrahedronGeometry(0.78,0);const uv=geo.
 function hitBox(w,d,x,z,data,hh=0.6){const m=new THREE.Mesh(new THREE.BoxGeometry(w,hh,d),new THREE.MeshBasicMaterial({visible:false}));m.position.set(x,hh/2,z);m.userData=data;S3.root.add(m);S3.hits.push(m);return m;}
 
 function buildEnv(){
- const n=G.squares.length;LO=makeLayout(n);const L=LO,D=L.zEnd-L.z0,cz=(L.z0+L.zEnd)/2;S3.hits=[];
+ const n=G.squares.length;LO=makeLayout(n,wantWide());const L=LO,D=L.zEnd-L.z0,cz=(L.z0+L.zEnd)/2;S3.hits=[];
  // テーブル
  const table=new THREE.Mesh(new THREE.PlaneGeometry(120,120),new THREE.MeshStandardMaterial({map:woodTex(),roughness:0.8}));table.rotation.x=-Math.PI/2;table.position.y=-0.32;table.receiveShadow=true;S3.root.add(table);
  // ボード
  const bt=new THREE.CanvasTexture(boardArt(L));bt.encoding=THREE.sRGBEncoding;bt.anisotropy=8;
  const side=mat(0x2a1a0e,{roughness:0.7});
- const board=new THREE.Mesh(new THREE.BoxGeometry(L.W,0.3,D),[side,side,new THREE.MeshStandardMaterial({map:bt,roughness:0.75,emissive:0xffffff,emissiveMap:bt,emissiveIntensity:0.18}),side,side,side]);
- board.position.set(0,-0.15,cz);board.receiveShadow=true;S3.root.add(board);
+ const board=new THREE.Mesh(new THREE.BoxGeometry(L.xMax-L.xMin,0.3,D),[side,side,new THREE.MeshStandardMaterial({map:bt,roughness:0.75,emissive:0xffffff,emissiveMap:bt,emissiveIntensity:0.18}),side,side,side]);
+ board.position.set((L.xMin+L.xMax)/2,-0.15,cz);board.receiveShadow=true;S3.root.add(board);
  S3.ds=G.squares.map((_,i)=>{const x=L.colX(i);
   const ch=flatHolder(x,L.gemZ),cc=cardMesh();ch.add(cc);const cc2=cardMesh();cc2.visible=false;ch.add(cc2);
   const gh=flatHolder(x,L.gndZ),gc=cardMesh();gh.add(gc);
@@ -207,9 +217,11 @@ function buildEnv(){
 }
 
 // ---- カメラ ----
-function resize3D(){if(!S3.ok)return;const w=S3.st.clientWidth,h=S3.st.clientHeight;if(!w||!h)return;S3.r.setSize(w,h,false);S3.cam.aspect=w/h;frameCam();}
-const REG={all:L=>[L.zTop,L.zEnd,-L.W/2,L.W/2],cols:L=>[L.z0+0.1,L.gndZ+CARD_H/2+0.55,-L.W/2+0.2,L.W/2-0.2],market:L=>[L.diceZ-1.5,L.row2Z+CARD_H/2+0.6,-L.W/2,L.W/2],shop:L=>[L.shopZ-CARD_H/2-0.75,L.shopZ+CARD_H/2+0.65,-L.W/2+0.2,L.W/2-0.2],sell:L=>[L.row2Z-CARD_H/2-0.7,L.zEnd-0.1,-L.W/2+0.2,L.W/2-0.2],mats:L=>[L.zTop-0.2,L.z0+0.2,-L.W/2,L.W/2]};
-function wantRegion(){if(!G||!S3.ok)return 'all';const w=S3.st.clientWidth,h=S3.st.clientHeight;S3.small=Math.min(w,h)<620||w<760||w>h*1.15;if(!S3.small||S3.userAll)return 'all';
+function resize3D(){if(!S3.ok)return;const w=S3.st.clientWidth,h=S3.st.clientHeight;if(!w||!h)return;S3.r.setSize(w,h,false);S3.cam.aspect=w/h;frameCam();
+ if(G&&LO&&LO.wide!==wantWide()){clearTimeout(S3.rbT);S3.rbT=setTimeout(()=>{if(G&&LO&&LO.wide!==wantWide()){S3.root.clear();S3.anims=[];S3.region=null;buildEnv();frameCam();if(typeof buildLabels==='function')buildLabels();render();}},450);}}
+const REG={all:L=>[L.zTop,L.zEnd,L.xMin,L.xMax],cols:L=>[L.z0+0.1,L.gndZ+CARD_H/2+0.55,-L.W/2+0.2,L.W/2-0.2],market:L=>[L.diceZ-1.5,L.row2Z+CARD_H/2+0.6,-L.W/2,L.W/2],shop:L=>[L.shopZ-CARD_H/2-0.75,L.shopZ+CARD_H/2+0.65,L.sideMin+0.2,L.sideMax-0.2],sell:L=>L.wide?[L.trZ-CARD_H/2-1.0,L.zEnd-0.1,-L.W/2+0.2,L.xMax-0.2]:[L.row2Z-CARD_H/2-0.7,L.zEnd-0.1,-L.W/2+0.2,L.W/2-0.2],mats:L=>[L.zTop-0.2,L.z0+0.2,-L.W/2,L.W/2]};
+function wantWide(){const st=S3.st||document.getElementById('stage');if(!st)return false;const w=st.clientWidth,h=st.clientHeight;return !!(w&&h&&w/h>=1.3);}
+function wantRegion(){if(!G||!S3.ok)return 'all';const w=S3.st.clientWidth,h=S3.st.clientHeight;S3.small=Math.min(w,h)<620||w<760;if(!S3.small||S3.userAll)return 'all';
  if(S3.roll)return 'market';if(G.stage)return 'cols';if(G.dealt!=null)return 'all';const c=G.cur!=null?G.players[G.cur]:null,u=G.ui;
  if(c&&mine(c)){if(u.mode==='mine')return u.notice?'mats':'cols';if(u.mode==='sell')return 'sell';if(u.mode==='shop')return 'shop';}
  if(u.hl!=null)return 'cols';return 'all';}
@@ -287,7 +299,7 @@ function sync3D(){
   if(!empty){
    setFace(d.cc,4,texArt('gb',s.gem.type));setFace(d.cc,5,texArt('gf',s.gem.type,gfB(s.gem)));const nf=s.revealed?Math.PI:0;if(nf&&!d.flipC)sfx('flip');d.flipC=nf;
    const ex=s.extra&&s.extra[0];d.cc2.visible=!!ex;if(ex){setFace(d.cc2,4,texArt('gb',ex.type));setFace(d.cc2,5,texArt('gf',ex.type,gfB(ex)));d.cc2.position.set(0.5,0.35,0.05);d.flipC2=Math.PI;}else d.flipC2=0;
-   const gf=st&&st.sq===i&&st.groundFace;setFace(d.gc,4,texArt('grb',s.ground.h));setFace(d.gc,5,gf?texArt('grf',gf.key,gf.h):texArt('grf',s.ground.key,s.ground.h));d.flipG=gf?Math.PI:0;
+   const gf=st&&st.sq===i&&st.groundFace;setFace(d.gc,4,texArt('grb',s.ground.h));setFace(d.gc,5,gf?texArt('grf',gf.key,gf.h):GROUND_DEF[s.ground.key]?texArt('grf',s.ground.key,s.ground.h):texArt('grb',s.ground.h));d.flipG=gf?Math.PI:0;
   }
   const psig=empty?'':s.phys.join(',');if(d.sig.p!==psig){d.sig.p=psig;d.gems.clear();let k=0;if(!empty)s.phys.forEach((q,t)=>{for(let j=0;j<q;j++,k++){const m=new THREE.Mesh(gemGeo(t),gemMat(t));m.scale.setScalar(0.55);const col=k%4,row=Math.floor(k/4);m.position.set(0.25+col*0.33,0.18,-0.75+row*0.36);m.rotation.y=k*0.9;m.castShadow=true;d.gems.add(m);}});}
   const pc=st&&st.sq===i?st:null,psg=pc?pc.pid+':'+pc.pieces+':'+pc.tools.join('.'):'';
@@ -359,9 +371,9 @@ function playFly(f){if(!S3.ok||!LO)return;const L=LO;
  if(f.type==='sell'){setTimeout(()=>sfx('coin'),700);const to=new THREE.Vector3((L.exL+L.exR)/2,0.2,L.exZ);let k=0;f.arr.forEach((n,t)=>{for(let j=0;j<n;j++,k++){const m=new THREE.Mesh(gemGeo(t),gemMat(t));m.scale.setScalar(0.34);fly(m,matPos(f.pid),to,0.7,k*0.07,2.5,()=>S3.root.remove(m));}});
   for(let j=0;j<Math.min(8,k+1);j++){const c=new THREE.Mesh(GEO.coin||(GEO.coin=new THREE.CylinderGeometry(0.15,0.15,0.045,18)),GMAT.coin||(GMAT.coin=mat(0xe3ae43,{metalness:0.7,roughness:0.3})));fly(c,to,matPos(f.pid),0.7,0.7+k*0.07+j*0.06,2.5,()=>S3.root.remove(c));}}
  else if(f.type==='steal'){sfx('steal');let k=0;f.arr.forEach((n,t)=>{for(let j=0;j<n;j++,k++){const m=new THREE.Mesh(gemGeo(t),gemMat(t));m.scale.setScalar(0.36);fly(m,matPos(f.from),matPos(f.to),0.9,k*0.1,3,()=>S3.root.remove(m));}});}
- else if(f.type==='buy'){if(G.players[f.pid].cpu)sfx('buy');const c=cardMesh();setFace(c,4,texArt('tool',f.key));c.rotation.x=-Math.PI/2;const sp=new THREE.Vector3(L.shopX(f.i),0.1,L.shopZ);fly(c,sp,matPos(f.pid),0.9,0,3.5,()=>S3.root.remove(c));}
+ else if(f.type==='buy'){if(G.players[f.pid].cpu)sfx('buy');const c=cardMesh();setFace(c,4,TOOLS[f.key]?texArt('tool',f.key):texArt('tbk','x'));c.rotation.x=-Math.PI/2;const sp=new THREE.Vector3(L.shopX(f.i),0.1,L.shopZ);fly(c,sp,matPos(f.pid),0.9,0,3.5,()=>S3.root.remove(c));}
  else if(f.type==='shuffle'){S3.shuf=1;}
- else if(f.type==='shopout'){const c=cardMesh();setFace(c,4,texArt('tool',f.key));c.rotation.x=-Math.PI/2;fly(c,new THREE.Vector3(L.shopX(f.i),0.1,L.shopZ),new THREE.Vector3(L.deckP(2)[0],0.4,L.deckP(2)[1]),0.9,0,2.5,()=>S3.root.remove(c));sfx('deal');}
+ else if(f.type==='shopout'){const c=cardMesh();setFace(c,4,TOOLS[f.key]?texArt('tool',f.key):texArt('tbk','x'));c.rotation.x=-Math.PI/2;fly(c,new THREE.Vector3(L.shopX(f.i),0.1,L.shopZ),new THREE.Vector3(L.deckP(2)[0],0.4,L.deckP(2)[1]),0.9,0,2.5,()=>S3.root.remove(c));sfx('deal');}
  else if(f.type==='toolmove'){sfx('steal');const c=cardMesh();setFace(c,4,texArt('tbk','x'));c.rotation.x=-Math.PI/2;c.scale.setScalar(0.5);const to=f.to!=null?matPos(f.to):new THREE.Vector3(L.deckP(2)[0],0.2,L.deckP(2)[1]);fly(c,matPos(f.from),to,0.9,0,3,()=>S3.root.remove(c));}
  else if(f.type==='treasure'){sfx('success');const c=cardMesh();setFace(c,4,texArt('trf',f.key));c.rotation.x=-Math.PI/2;const sp=f.i>=0?new THREE.Vector3(L.trX(f.i),0.1,L.trZ):new THREE.Vector3(L.trDeckX,0.5,L.trZ);fly(c,sp,matPos(f.pid),1.0,0.15,4,()=>S3.root.remove(c));
   if(f.arr){let k=0;f.arr.forEach((n,t)=>{for(let j=0;j<n;j++,k++){const m=new THREE.Mesh(gemGeo(t),gemMat(t));m.scale.setScalar(0.34);fly(m,matPos(f.pid),new THREE.Vector3(L.stockX(t),0.2,L.diceZ),0.8,k*0.08,2.5,()=>S3.root.remove(m));}});}}

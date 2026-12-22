@@ -6,7 +6,7 @@
 - `index.html`（ルート）… GitHub Pages で公開している完成品。**直接編集しない**。`src/` を直して組み立てる。
 - `src/` … ソース。`python3 src/build.py` で `src/index3d.html` と `src/engine_processed.js` を作り、できた `index3d.html` をルートの `index.html` にコピーする。
   - `engine_part.js` ゲームのデータとルール（CPU含む）。`build.py` が一部を書き換えるので、`rep()` の文字列と食い違わないよう注意。
-  - `part_head.html` CSS とマークアップ ／ `part_art.js` canvas の絵 ／ `part_3d.js` three.js の盤面 ／ `part_audio.js` BGM・効果音 ／ `part_ui.js` 画面と操作 ／ `part_shell.js` ホーム・設定・あそびかた・規約 ／ `part_online.js` オンライン（Trystero） ／ `part_share.js` 結果画面と共有。
+  - `part_extra.js` 途中保存（続きから）・戦績・場面ごとのBGM切り替え ／ `part_head.html` CSS とマークアップ ／ `part_art.js` canvas の絵 ／ `part_3d.js` three.js の盤面 ／ `part_audio.js` BGM・効果音 ／ `part_ui.js` 画面と操作 ／ `part_shell.js` ホーム・設定・あそびかた・規約 ／ `part_online.js` オンライン（Trystero） ／ `part_share.js` 結果画面と共有。
   - `vendor/` 同梱ライブラリとフォント。フォントは組み立て時に使う文字だけへ自動で縮小する（`fonttools` と `brotli` が必要）。
 - `tests/` … 自動テスト。`src/` で `python3 -m http.server 8000` を動かしてから実行する（Playwright）。
   - `node tests/simeng.js 300 ['{"gold":25}']` CPUどうしの対戦シミュレーション（勝ち方の割合・ラウンド数）。数値を変えたら必ず回す。
@@ -27,7 +27,9 @@
 - 2〜4人（CPU可）。勝ち方：市場独占（1種類を7個分・ダイヤで補える）→ ジュエラー（宝石10個分・ダイヤは2個分）→ 名誉探窟家（お宝3つ）→ 宝石成金（金貨25枚）。ラウンド終了時に判定、上ほど優先。数値は準備画面で変更可。
 - 宝石：ルビー・サファイア・エメラルド・トパーズ（相場ダイスあり）＋ダイヤ（ワイルド・売れない・重さ＝最高の目）。
 - 1ターン：①採掘（重さ ≦ 硬度で成功、超えると崩落）②換金・お宝の納品 ③雇う か 買う。
-- オンライン：ホストがゲームを進め、参加者に状態とポップアップを同期。切断はCPU代行、同じタブで復帰、ホスト離脱で自動交代。
+- オンライン：ホストがゲームを進め、参加者に状態とポップアップを同期（他人の手札・山札などは人ごとに伏せて送る。次のホスト候補にだけ全情報）。1手の持ち時間（既定90秒）を過ぎるとCPUが代行。切断はCPU代行、同じタブで復帰、ホスト離脱で自動交代。
+- CPUの強さ：やさしい・ふつう・つよい（`p.lvl` 0〜2）。つよいはその時いちばん近い勝ち方へ切り替え、トップを妨害する。
+- 横長の画面（盤面エリアの横÷縦が1.3以上）では、道具売り場とお宝の間を盤面の右に並べる（`makeLayout(n,wide)`）。
 
 ## 作者
 @kuma_koubou006（https://x.com/kuma_koubou006）

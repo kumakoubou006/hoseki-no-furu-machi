@@ -109,7 +109,7 @@ function termsHTML(tab){
  const priv=`<h4>プライバシーポリシー</h4><ul>
  <li>アクセス解析や広告は使っていません。個人情報を集めたり、外部に送ったりしません。</li>
  <li>ゲームに必要なデータはすべて1つのファイルに入っており、ひとりで遊んでいる間は外部のサーバーへ通信しません。</li>
- <li>この端末のブラウザに保存するもの：設定（音量・ミュート・CPU早送り・軽い表示）、チュートリアルを見たかどうか、オンライン対戦の名前、部屋に戻るための合言葉（タブを閉じると消えます）。ブラウザのデータを消すと消えます。</li>
+ <li>この端末のブラウザに保存するもの：設定（音量・ミュート・CPU早送り・軽い表示）、チュートリアルを見たかどうか、ひとり用ゲームの途中経過（続きから用）、戦績、オンライン対戦の名前、部屋に戻るための合言葉（タブを閉じると消えます）。ブラウザのデータを消すと消えます。</li>
  <li>プレイヤー名は端末の中だけで使います。オンライン対戦の名前だけは、次に使えるよう端末に保存します。</li></ul>
  <h4>オンライン対戦</h4><ul><li>対戦相手と直接つながる仕組み（WebRTC）を使います。つながるために、あなたのIPアドレスが対戦相手と、相手を探すための中継サーバー（公開されている Nostr リレー）や STUN サーバーに伝わります。</li><li>オンライン対戦の名前・チャット・ゲームの操作は、同じ部屋の参加者に送られます。チャットは保存されません。</li><li>部屋に入るまで、外部との通信は行いません。</li><li>結果画像を共有するとき、オンラインの相手の名前は初期設定で「プレイヤーA」のように伏せます。</li></ul>`;
  return tabs+`<div class="rules">${tab==='terms'?terms:priv}<h4>お問い合わせ</h4><ul><li>GitHub の Issues：${REPO_ISSUES?`<a href="${REPO_ISSUES}" target="_blank" rel="noopener">${REPO_ISSUES.replace('https://','')}</a>`:'公開先のリポジトリの Issues'}</li><li>作者の X：<a href="${AUTHOR.url}" target="_blank" rel="noopener">${AUTHOR.name}</a></li></ul><p class="mut sm">作者：${AUTHOR.name}</p></div>`;}
@@ -124,7 +124,7 @@ handle=async function(a,v){
  if(a==='terms'){showTerms();return;}
  if(a==='menu'){const r=await modalAsk({title:'メニュー',state:{},view:()=>`<div class="menulist"><button class="btn" data-mact="rules">あそびかた</button><button class="btn" data-mact="settings">設定</button><button class="btn" data-mact="terms">利用規約・プライバシー</button><button class="btn bad" data-mact="home">ホームに戻る</button></div>${closeBtn()}`,act:(s,x)=>({done:x})});
   if(r==='rules')showRules();else if(r==='settings')showSettings();else if(r==='terms')showTerms();
-  else if(r==='home'){const ok=await modalAsk({title:'ホームに戻りますか？',state:{},view:()=>`<p>遊んでいるゲームは終了し、続きからは遊べません。</p><div class="row end"><button class="btn" data-mact="no">続ける</button><button class="btn primary" data-mact="yes">ホームに戻る</button></div>`,act:(s,x)=>({done:x})});
+  else if(r==='home'){const ok=await modalAsk({title:'ホームに戻りますか？',state:{},view:()=>`<p>${NET.on?'この部屋から抜けます（あなたの席はCPUが代わりに遊びます）。':'ゲームは自動で保存されています。ホームの「続きから」で再開できます。'}</p><div class="row end"><button class="btn" data-mact="no">続ける</button><button class="btn primary" data-mact="yes">ホームに戻る</button></div>`,act:(s,x)=>({done:x})});
    if(ok==='yes'){GID++;PAGE='home';restartToTitle();}}
   return;}
  if(a==='again'){PAGE='prep';}

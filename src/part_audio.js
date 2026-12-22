@@ -46,7 +46,11 @@ function sfx(name){if(!AU.ctx||!AU.on.sfx)return;const now=performance.now();if(
  }}catch(_){}}
 function sfx2(n){const k=AU.last[n];AU.last[n]=0;sfx(n);if(k)AU.last[n]=performance.now();}
 // ---- BGM：宝石の灯る鉱山街（Dドリア旋法・8分の6拍子。ハープ、笛、手太鼓、結晶のチャイム、遠くのツルハシ） ----
-const BGM={bar:0,timer:null,next:0};
+const BGM={bar:0,timer:null,next:0,mode:'title',cur:'title'};
+// 場面ごとの曲調：title＝ゆったり（タイトル・準備）、game＝対戦中、climax＝だれかが勝利目前
+const BCH2=[[50,53,57],[46,50,53],[48,52,55],[45,49,52],[50,53,57],[46,50,53],[43,46,50],[45,49,52]];// Dm B♭ C A Dm B♭ Gm A
+const MEL2=[[[0,81,1],[1,77,1],[2,74,1],[3,81,1],[4,79,2]],[[0,77,1],[1,74,1],[2,70,1],[3,77,3]],[[0,76,1],[1,79,1],[2,84,1],[3,83,1],[4,79,2]],[[0,76,3],[3,73,3]],
+ [[0,74,1],[1,77,1],[2,81,1],[3,86,3]],[[0,82,1],[1,81,1],[2,77,1],[3,74,3]],[[0,79,1],[1,77,1],[2,74,1],[3,70,1],[4,74,2]],[[0,73,2],[2,76,1],[3,81,3]]];
 const BCH=[[50,53,57],[43,47,50],[50,53,57],[48,52,55],[50,53,57],[43,47,50],[48,52,55],[45,48,52]];// Dm G Dm C Dm G C Am
 const MEL=[[[0,74,2],[2,77,1],[3,76,1],[4,74,2]],[[0,71,2],[2,74,1],[3,79,3]],[[0,81,2],[2,79,1],[3,77,1],[4,76,2]],[[0,72,3],[3,76,3]],
  [[0,74,2],[2,77,1],[3,81,3]],[[0,83,2],[2,81,1],[3,79,1],[4,77,2]],[[0,76,2],[2,79,1],[3,76,1],[4,72,2]],[[0,76,3],[3,74,3]]];
@@ -60,8 +64,11 @@ function flute(D,f,t,len,g){const c=AU.ctx,st=c.currentTime+t,o=c.createOscillat
  noise(D,{t,dur:Math.min(0.12,len),g:g*0.15,f:f*2,q:2});}
 function chime(D,f,t,g){tone(D,{f,t,dur:2.6,type:'sine',a:0.002,g});tone(D,{f:f*2.76,t,dur:1.2,type:'sine',a:0.002,g:g*0.3});tone(D,{f:f*5.4,t,dur:0.5,type:'sine',a:0.001,g:g*0.12});}
 function bgmSched(){const c=AU.ctx;if(!c)return;if(c.state!=='running'){BGM.next=Math.max(BGM.next,c.currentTime+0.2);return;}
- const e8=60/168,barLen=e8*6;
- while(BGM.next<c.currentTime+1.2){const t0=BGM.next-c.currentTime,bi=BGM.bar%8,sec=Math.floor(BGM.bar/8)%4,ch=BCH[bi],D=AU.bgm;
+ while(BGM.next<c.currentTime+1.2){
+  if(BGM.mode!==BGM.cur&&BGM.bar%2===0){BGM.cur=BGM.mode;BGM.bar=0;}
+  const MD=BGM.cur,e8=60/(MD==='title'?126:MD==='climax'?192:168),barLen=e8*6;
+  if(MD==='title'){bgmTitleBar(c,e8,barLen);continue;}if(MD==='climax'){bgmClimaxBar(c,e8,barLen);continue;}
+  const t0=BGM.next-c.currentTime,bi=BGM.bar%8,sec=Math.floor(BGM.bar/8)%4,ch=BCH[bi],D=AU.bgm;
   // 低い持続（柔らかく支える）
   tone(D,{f:mf(ch[0]-12),t:t0,dur:barLen,type:'sine',a:0.3,g:0.07,rel:barLen+0.3});
   ch.forEach(n=>tone(D,{f:mf(n+12),t:t0,dur:barLen,type:'sine',a:0.6,g:0.012,rel:barLen+0.6}));
@@ -78,3 +85,22 @@ function bgmSched(){const c=AU.ctx;if(!c)return;if(c.state!=='running'){BGM.next
   // 結晶のチャイム（天井の宝石がきらめく）
   const pent=[86,89,91,93,96,98];if(bi%2===0||sec===3){const n=pent[Math.floor(Math.random()*pent.length)];chime(D,mf(n),t0+(Math.floor(Math.random()*6))*e8,sec===3?0.03:0.018);}
   BGM.bar++;BGM.next+=barLen;}}
+
+// タイトル：太鼓なし、ゆったりしたハープと低い笛、チャイム多め
+function bgmTitleBar(c,e8,barLen){const t0=BGM.next-c.currentTime,bi=BGM.bar%8,sec=Math.floor(BGM.bar/8)%2,ch=BCH[bi],D=AU.bgm;
+ tone(D,{f:mf(ch[0]-12),t:t0,dur:barLen,type:'sine',a:0.6,g:0.06,rel:barLen+0.6});
+ ch.forEach(n=>tone(D,{f:mf(n+12),t:t0,dur:barLen,type:'sine',a:1.0,g:0.014,rel:barLen+1.0}));
+ [0,2,4].forEach((k,s)=>harp(D,mf([ch[0],ch[1],ch[2]][s]+12+(s===2?12:0)),t0+k*e8,0.045));
+ if(sec===1)MEL[bi].forEach(([s,n,l])=>flute(D,mf(n-12),t0+s*e8,l*e8*0.95,0.055));
+ const pent=[86,89,91,93,96,98];for(let k=0;k<2;k++)chime(D,mf(pent[Math.floor(Math.random()*6)]),t0+Math.floor(Math.random()*6)*e8,0.022);
+ BGM.bar++;BGM.next+=barLen;}
+// 勝利目前：速く、8分の刻みと低音の反復、高い笛
+function bgmClimaxBar(c,e8,barLen){const t0=BGM.next-c.currentTime,bi=BGM.bar%8,sec=Math.floor(BGM.bar/8)%2,ch=BCH2[bi],D=AU.bgm;
+ for(let s=0;s<6;s++)tone(D,{f:mf(ch[0]-12+(s%3===2?7:0)),t:t0+s*e8,dur:e8*0.9,type:'triangle',a:0.004,g:0.07});
+ ch.forEach(n=>tone(D,{f:mf(n+12),t:t0,dur:barLen,type:'sawtooth',a:0.05,g:0.006,rel:barLen*0.6}));
+ tone(D,{f:110,f2:50,t:t0,dur:0.25,type:'sine',a:0.003,g:0.2});tone(D,{f:110,f2:50,t:t0+3*e8,dur:0.22,type:'sine',a:0.003,g:0.15});
+ for(let s=0;s<6;s++)noise(D,{t:t0+s*e8,dur:0.03,g:s%3===0?0.05:0.025,f:5000,q:4});
+ if(bi%2===1)[1,4].forEach(s=>{noise(D,{t:t0+s*e8,dur:0.03,g:0.06,f:3200,q:8});tone(D,{f:1900,t:t0+s*e8,dur:0.06,type:'square',a:0.001,g:0.007});});
+ MEL2[bi].forEach(([s,n,l])=>flute(D,mf(n+(sec?0:-12)),t0+s*e8,l*e8*0.9,0.06));
+ if(bi===7)chime(D,mf(98),t0+5*e8,0.03);
+ BGM.bar++;BGM.next+=barLen;}

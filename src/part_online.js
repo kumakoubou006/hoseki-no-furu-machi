@@ -27,6 +27,7 @@ function netJoin(roomId){
  clearInterval(NX.hbT);NX.hbT=setInterval(()=>{if(!NX.room)return;try{sHb(1);}catch(_){}const now=Date.now();
   if(NET.role==='host')NX.members.forEach(m=>{if(m.peer&&m.peer!==Trystero.selfId&&NX.seen[m.peer]&&now-NX.seen[m.peer]>12000){const pid=m.peer;delete NX.seen[pid];onPeerLeave(pid);}});
   else if(NET.role==='guest'&&NX.hostId&&NX.seen[NX.hostId]&&now-NX.seen[NX.hostId]>12000){const h=NX.hostId;delete NX.seen[h];onPeerLeave(h);}},3000);
+ const [,gTm]=mk('tm');gTm((d,pid)=>{if(pid===NX.hostId){NX.timer=d&&d.seat!=null?{...d,at:Date.now()}:null;tmrPaint();if(d&&d.warn&&d.seat===NET.mySeat){_toast('持ち時間が残り少なくなっています');_buzz([30,60,30]);}}});
  const [,gHello]=mk('hello'),[,gLobby]=mk('lobby'),[,gSt]=mk('st'),[,gMd]=mk('md'),[,gEf]=mk('ef'),[,gAct]=mk('act'),[,gChat]=mk('chat'),[,gToast]=mk('toast');
  gHello((d,pid)=>{if(NET.role==='host')hostOnHello(d,pid);});
  gLobby((d,pid)=>{if(NET.role==='guest')guestOnLobby(d,pid);});
@@ -64,9 +65,9 @@ function netLeave(){NX.leaving=true;clearInterval(NX.hbT);try{NX.room&&NX.room.l
 function syncSlotsFromMembers(){
  const hum=NX.members.length;SETUP.n=clamp(Math.max(SETUP.n,hum),2,4);
  const cpuNames=['ガロ','ミナ','ボルト','セリ'];let ci=0;
- for(let i=0;i<4;i++){const m=NX.members.find(x=>x.seat===i);if(m)SETUP.slots[i]={name:m.name,cpu:false,peer:m.peer};else{while(NX.members.some(x=>x.name===cpuNames[ci]))ci++;SETUP.slots[i]={name:cpuNames[ci++%4],cpu:true};}}}
+ for(let i=0;i<4;i++){const m=NX.members.find(x=>x.seat===i);if(m)SETUP.slots[i]={name:m.name,cpu:false,peer:m.peer};else{while(NX.members.some(x=>x.name===cpuNames[ci]))ci++;SETUP.slots[i]={name:cpuNames[ci++%4],cpu:true,lvl:SETUP.slots[i]&&SETUP.slots[i].lvl!=null?SETUP.slots[i].lvl:1};}}}
 function sendLobby(to){if(NET.role!=='host')return;
- netSend('lobby',{hostId:Trystero.selfId,members:NX.members.map(({peer,seat,name,host})=>({peer,seat,name,host})),setup:{n:SETUP.n,gold:SETUP.gold,col:SETUP.col,tr:SETUP.tr,mono:SETUP.mono,slots:SETUP.slots.map(s=>({name:s.name,cpu:s.cpu}))},started:NX.started,code:NX.code,tokens:NX.started?Object.fromEntries(NX.members.map(m=>[m.seat,m.token])):null},to);}
+ netSend('lobby',{hostId:Trystero.selfId,members:NX.members.map(({peer,seat,name,host})=>({peer,seat,name,host})),setup:{tlim:SETUP.tlim,n:SETUP.n,gold:SETUP.gold,col:SETUP.col,tr:SETUP.tr,mono:SETUP.mono,slots:SETUP.slots.map(s=>({name:s.name,cpu:s.cpu,lvl:s.lvl}))},started:NX.started,code:NX.code,tokens:NX.started?Object.fromEntries(NX.members.map(m=>[m.seat,m.token])):null},to);}
 function hostOnHello(d,pid){
  const name=String(d&&d.name||'ゲスト').slice(0,8),token=String(d&&d.token||'');
  let m=NX.members.find(x=>x.token&&x.token===token);
@@ -91,12 +92,19 @@ function autoModal(m){const html=m.view(m.state);const pref=['ok','yes','no','cl
  for(const a of pref){const re=new RegExp(`data-mact="${a}"(?: data-v="([^"]*)")?`);const mt=html.match(re);if(mt){try{const r=m.act(m.state,a,mt[1]);if(r&&('done' in r))return r.done;}catch(_){}}}return null;}
 
 // ---- ホスト：状態の同期 ----
-function serializeG(){return JSON.stringify(G,(k,v)=>{if(k==='resolve'||k==='fxQ')return undefined;if(k==='log'&&Array.isArray(v))return v.slice(0,60);if(v instanceof Set)return {__set:[...v]};return v;});}
+function viewFor(seat){ // その席から見えない情報（他人の手札・山札の中身・裏向きの宝石カードの枚数）を伏せる
+ const hideC=c=>c&&c.key==='vault'?c:{id:c.id,key:'_'};
+ return {...G,players:G.players.map(p=>p.id===seat?p:{...p,tools:p.tools.map(hideC)}),toolDeck:G.toolDeck.map(c=>({id:c.id,key:'_'})),eventDeck:(G.eventDeck||[]).map(c=>({id:c.id,key:'_'})),trDeck:G.trDeck.map(c=>({id:c.id,key:'_'})),
+  gemDeck:G.gemDeck.map(c=>({id:c.id,type:c.type,count:0,chest:false})),squares:G.squares.map(s=>({...s,ground:s.ground?{...s.ground,key:'_'}:s.ground,gem:s.revealed||!s.gem?s.gem:{id:s.gem.id,type:s.gem.type,count:0,chest:false}})),groundDeck:G.groundDeck.map(c=>({id:c.id,h:c.h,key:'_'}))};}
+function serializeG(seat){const src=seat==null?G:viewFor(seat);return JSON.stringify(src,(k,v)=>{if(k==='resolve'||k==='fxQ')return undefined;if(k==='log'&&Array.isArray(v))return v.slice(0,60);if(v instanceof Set)return {__set:[...v]};return v;});}
 function scheduleSync(force){if(NET.role!=='host'||!NX.room)return;if(NX.syncT&&!force)return;clearTimeout(NX.syncT);NX.syncT=setTimeout(()=>{NX.syncT=0;doSync();},force?0:70);}
 function doSync(){if(NET.role!=='host'||!NX.room)return;
  if(!G){if(NX.lastSt!=='nog'){NX.lastSt='nog';netSend('st',{g:null});}return;}
- const g=serializeG(),fx=NX.fxOut.splice(0);if(g===NX.lastSt&&!fx.length)return;NX.lastSt=g;
- netSend('st',{g,fx,members:NX.members.map(({peer,seat,name,host})=>({peer,seat,name,host})),tokens:Object.fromEntries(NX.members.map(m=>[m.seat,m.token])),started:NX.started});}
+ const full=serializeG(),fx=NX.fxOut.splice(0);if(full===NX.lastSt&&!fx.length)return;NX.lastSt=full;
+ const meta={fx,members:NX.members.map(({peer,seat,name,host})=>({peer,seat,name,host})),started:NX.started};
+ // ホスト交代に備えて、ゲームの全情報は次のホスト候補（席が一番前の参加者）にだけ送る
+ const heir=NX.members.filter(m=>m.peer&&!m.host).sort((a,b)=>a.seat-b.seat)[0];
+ NX.members.forEach(m=>{if(!m.peer||m.host)return;const isHeir=heir&&m.peer===heir.peer;const fxm=fx.map(f=>f.type==='toolmove'&&f.to!=null&&f.to!==m.seat&&f.from!==m.seat?{...f,key:'_'}:f);netSend('st',{...meta,fx:fxm,g:serializeG(m.seat),full:isHeir?full:null,tokens:isHeir?Object.fromEntries(NX.members.map(x=>[x.seat,x.token])):null},m.peer);});}
 function sendModal(seat){const pid=peerOfSeat(seat);if(!pid)return;const st=NX.rm[seat]||[];const m=st[st.length-1];
  netSend('md',{m:m?{title:m.title,html:m.view(m.state)}:null},pid);}
 function netEf(fn,args,seat){if(NET.role!=='host'||!NX.room)return;doSync();const to=seat!=null?peerOfSeat(seat):undefined;if(seat!=null&&!to)return;netSend('ef',{fn,args},to);}
@@ -122,14 +130,14 @@ function hostOnAct(d,pid){const seat=seatOfPeer(pid);if(seat==null||!G&&d.k!=='h
 function guestOnLobby(d,pid){
  NX.hostId=d.hostId;NX.members=d.members||[];NX.code=d.code||NX.code;if(d.tokens)NX.tokens=d.tokens;
  const me=NX.members.find(x=>x.peer===Trystero.selfId);NET.mySeat=me?me.seat:-1;
- if(d.setup){Object.assign(SETUP,{n:d.setup.n,gold:d.setup.gold,col:d.setup.col,tr:d.setup.tr,mono:d.setup.mono});d.setup.slots.forEach((s,i)=>SETUP.slots[i]={name:s.name,cpu:s.cpu});}
+ if(d.setup){Object.assign(SETUP,{tlim:d.setup.tlim,n:d.setup.n,gold:d.setup.gold,col:d.setup.col,tr:d.setup.tr,mono:d.setup.mono});d.setup.slots.forEach((s,i)=>SETUP.slots[i]={name:s.name,cpu:s.cpu,lvl:s.lvl});}
  NX.started=!!d.started;if(!NX.started&&G){G=null;NX.hm=null;NX.resultShown=null;}
  render();}
 function guestOnState(d){
  if(d.members){NX.members=d.members;const me=NX.members.find(x=>x.peer===Trystero.selfId);if(me)NET.mySeat=me.seat;}
  if(d.tokens)NX.tokens=d.tokens;if(d.started!=null)NX.started=d.started;
  if(!d.g){if(G){G=null;render();}return;}
- const ng=JSON.parse(d.g,(k,v)=>v&&typeof v==='object'&&Array.isArray(v.__set)?new Set(v.__set):v);
+ const rev=(k,v)=>v&&typeof v==='object'&&Array.isArray(v.__set)?new Set(v.__set):v;const ng=JSON.parse(d.g,rev);NX.fullG=d.full?JSON.parse(d.full,rev):null;
  const fresh=!G||G.gid!==ng.gid;G=ng;G.fxQ=(d.fx||[]).slice();
  if(fresh){PAGE='prep';NX.resultShown=null;if(BUILT&&S3.ok){S3.snap=true;S3.region=null;S3.root.clear();S3.anims=[];S3.zoom=1;S3.pan=[0,0];S3.fxSeen=0;S3.roll=null;buildEnv();frameCam();}if(BUILT)buildLabels();}
  render();
@@ -194,6 +202,8 @@ function hostMigrate(){
  NX.hm=null;M=null;renderModal();
  _toast('ホストが抜けたため、あなたが新しいホストになりました');
  if(!NX.started||!G){NX.members=NX.members.filter(m=>m.peer);syncSlotsFromMembers();render();sendLobby();return;}
+ if(!NX.fullG){_toast('ゲームの続きを引き継げませんでした');return;}
+ {const keep=G.fxQ||[];G=NX.fullG;G.fxQ=keep;NX.fullG=null;}
  if(oldSeat!=null&&G.players[oldSeat]){const p=G.players[oldSeat];p.cpu=true;p.offline=true;log(`${pn(p)}（元ホスト）が抜けたので、CPUが代わりに遊びます`,'bad');}
  G.players.forEach(p=>{const m=NX.members.find(x=>x.seat===p.id);if(!p.cpu&&(!m||!m.peer)){p.cpu=true;p.offline=true;}});
  if(G.over){render();sendLobby();scheduleSync(true);return;}
@@ -226,7 +236,7 @@ setInterval(()=>{const a=NX.autoStart;if(!a||NET.role!=='host'||NX.started)retur
 function hostStartGame(){
  if(NET.role!=='host')return;syncSlotsFromMembers();
  auInit();WIN_GOLD=SETUP.gold;JEWEL_NEED=SETUP.col;MONO_NEED=SETUP.mono;TREASURE_WIN=SETUP.tr;
- const sl=SETUP.slots.slice(0,SETUP.n).map(s=>({name:s.name,cpu:s.cpu}));
+ const sl=SETUP.slots.slice(0,SETUP.n).map(s=>({name:s.name,cpu:s.cpu,lvl:s.lvl==null?1:s.lvl}));
  NX.started=true;newGame(sl);sendLobby();render();scheduleSync(true);gameLoop();}
 
 // ---- チャット ----
@@ -269,6 +279,7 @@ function invitePanel(){const host=NET.role==='host',url=inviteURL(NX.code||'');
  return `<div class="card-panel invite"><div class="row" style="align-items:center"><div style="flex:1"><div class="lbl" style="margin:0">招待コード</div><div class="code t">${esc(NX.code||'------')}</div></div><button class="btn sm" data-chat="open" style="position:relative">💬 チャット</button></div>
  ${host?`<div class="row"><button class="btn sm" data-act="invcopy" style="flex:1">招待リンクをコピー</button><button class="btn sm" data-act="invx" style="flex:1">Xで招待</button></div>`:''}
  <div class="mems">${mem}</div>
+ <div class="row" style="align-items:center"><span class="lbl" style="margin:0;flex:1">1手の持ち時間</span>${host?`<select data-chg="stlim" aria-label="1手の持ち時間">${[[60,'60秒'],[90,'90秒'],[120,'120秒'],[0,'なし']].map(([v,l])=>`<option value="${v}" ${SETUP.tlim==v?'selected':''}>${l}</option>`).join('')}</select>`:`<b>${SETUP.tlim?SETUP.tlim+'秒':'なし'}</b>`}</div>
  ${host?`<p class="mut sm">招待リンクを送って、友だちが入ったら「ゲーム開始」。空いた席はCPUが入ります。</p>`:`<p class="mut sm">${NX.hostId?'ホストがゲームを始めるのを待っています。準備画面は見るだけで操作できません。':'部屋に接続しています…'}</p>`}</div>`;}
 
 // ---- 画面のつなぎ込み ----
@@ -310,3 +321,37 @@ handle=async function(a,v){
 const _restartToTitle=restartToTitle;restartToTitle=function(){if(NET.on&&PAGE==='home'){netLeave();}return _restartToTitle();};
 // 起動時：招待リンクなら参加画面へ
 if(QS.get('room')){PAGE='online';}
+
+// ---- 1手の持ち時間（オンライン）：過ぎたらCPUが代わりに1手指す ----
+if(SETUP.tlim==null)SETUP.tlim=90;
+const TL={key:null,t0:0,warned:false};
+function pendingDecision(){
+ // 参加者のポップアップ待ち
+ for(const s in NX.rm){if(NX.rm[s]&&NX.rm[s].length){const m=NX.rm[s][NX.rm[s].length-1];if(m.owner!=null||G.cur===+s)return {seat:+s,kind:'rm'};}}
+ // ホスト自身のゲーム中ポップアップ（持ち帰る宝石など）
+ if(M&&M.res&&M.owner===NET.mySeat)return {seat:NET.mySeat,kind:'lm'};
+ const p=G.cur!=null?G.players[G.cur]:null;
+ if(p&&!p.cpu&&G.ui&&G.ui.resolve&&['mine','sell','shop'].includes(G.ui.mode))return {seat:p.id,kind:'ui'};
+ return null;}
+function timeoutAct(d){const p=G.players[d.seat];
+ // その人の待ち（ポップアップ・手番の選択）をまとめて片づける
+ const st=NX.rm[d.seat]||[];while(st.length){const m=st.pop();try{m.res(autoModal(m));}catch(_){}}sendModal(d.seat);
+ if(d.seat===NET.mySeat&&M&&M.res){const m=M;M=null;renderModal();try{m.res(autoModal(m));}catch(_){}}
+ const u=G.ui;if(G.cur===d.seat&&u&&u.resolve){if(u.mode==='mine')u.resolve(cpuMine(p));else if(u.mode==='sell')u.resolve([0,0,0,0,0]);else if(u.mode==='shop')u.resolve();}
+ log(`${pn(p)}の持ち時間が切れたので、CPUが代わりに指しました`,'bad');render();}
+setInterval(()=>{
+ if(NET.role!=='host'||!NX.room)return;
+ const lim=+SETUP.tlim||0;let d=(lim&&G&&!G.over&&NX.started)?pendingDecision():null;
+ if(!d){if(TL.key){TL.key=null;NX.timer=null;netSend('tm',{seat:null});tmrPaint();}return;}
+ const key=[d.seat,G.round,G.cur,G.phase,d.seat!==G.cur?'off':''].join('|');
+ if(key!==TL.key){TL.key=key;TL.t0=Date.now();TL.warned=false;}
+ const left=Math.max(0,Math.ceil(lim-(Date.now()-TL.t0)/1000));let warn=false;
+ if(left<=15&&!TL.warned){TL.warned=true;warn=true;if(d.seat===NET.mySeat){_toast('持ち時間が残り少なくなっています');_buzz([30,60,30]);}}
+ NX.timer={seat:d.seat,left,at:Date.now()};netSend('tm',{seat:d.seat,left,warn});tmrPaint();
+ if(left<=0){TL.key=null;timeoutAct(d);}
+},1000);
+function tmrPaint(){const el=document.getElementById('tmr');if(!el)return;const t=NX.timer;
+ if(!NET.on||!t||t.seat==null||!G||G.over){el.className='';return;}
+ const left=Math.max(0,t.left-Math.floor((Date.now()-t.at)/1000)),p=G.players[t.seat];if(!p){el.className='';return;}
+ el.className='show'+(left<=15?' low':'');el.innerHTML=`<span style="color:${p.color}">${esc(t.seat===NET.mySeat?'あなた':p.name)}</span> の持ち時間 <b>${left}</b>秒`;}
+setInterval(tmrPaint,500);

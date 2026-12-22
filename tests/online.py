@@ -77,7 +77,10 @@ async def main():
         print('log has guest mine',await ev(A,"()=>window.T.G.log.some(l=>l.html.includes('ゲスト')&&l.html.includes('マス2'))"))
         await A.screenshot(path='o_host_game.png');await B.screenshot(path='o_guest_game.png')
         # 切断：Bを閉じる → AでBの席がCPUに
-        await B.context.close();await A.wait_for_timeout(6000)
+        await B.context.close()
+        for k in range(40):
+            await A.wait_for_timeout(500)
+            if await ev(A,"()=>window.T.G.players[1].cpu"): break
         print('after guest leave seat1 cpu',await ev(A,"()=>window.T.G.players[1].cpu"),'offline',await ev(A,"()=>window.T.G.players[1].offline"))
         for i in range(200):
             await step(A);await A.wait_for_timeout(150)

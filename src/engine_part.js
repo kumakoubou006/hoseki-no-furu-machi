@@ -103,7 +103,7 @@ const sleep=ms=>{const id=GID;return new Promise((r,j)=>setTimeout(()=>id===GID?
 function newGame(slots){
  GID++;
  G={gid:Math.random().toString(36).slice(2,10),players:[],squares:[],dice:[1,1,1,1,1],gemDeck:[],groundDeck:[],toolDeck:[],shop:[null,null,null],slots:[],event:null,eventDeck:[],eventDiscard:[],trDeck:[],trShow:[],round:0,order:[],log:[],scope:new Set(),sellBan:null,over:false,cur:null,ui:{mode:'idle'},flash:{},status:''};
- slots.forEach((s,i)=>G.players.push({id:i,name:s.name,cpu:s.cpu,color:COLORS[i],gold:3,gems:[0,0,0,0,0],pieces:3,tools:[],treasures:[],skipRound:-1,vaultOff:false,risk:0.5+Math.random()*0.45,strat:(r=>r<0.2?'collect':r<0.4?'mono':r<0.7?'treasure':'gold')(Math.random()),usedLight:false}));
+ slots.forEach((s,i)=>G.players.push({id:i,name:s.name,cpu:s.cpu,lvl:s.lvl==null?1:s.lvl,color:COLORS[i],gold:3,gems:[0,0,0,0,0],pieces:3,tools:[],treasures:[],skipRound:-1,vaultOff:false,risk:0.5+Math.random()*0.45,strat:(r=>r<0.2?'collect':r<0.4?'mono':r<0.7?'treasure':'gold')(Math.random()),usedLight:false}));
  DIA_DIST.forEach(([c,q])=>{for(let i=0;i<q;i++)G.gemDeck.push({id:uid++,type:DIA,count:c,chest:false});});
  for(let t=0;t<ND;t++)GEM_CARD_DIST.forEach(([c,q],ci)=>{for(let i=0;i<q;i++)G.gemDeck.push({id:uid++,type:t,count:c,chest:i<CHEST_PER[ci]});});
  for(const k in TREASURES)G.trDeck.push({id:uid++,key:k});shuffle(G.trDeck);
@@ -197,14 +197,14 @@ async function gameLoop(resume){
    const si=first?first.idx:0;
    for(let k=si;k<G.order.length;k++){
     const pid=G.order[k],p=G.players[pid];G.cur=pid;const ph=first&&k===si?first.phase:1;
-    if(ph<=1){turnStart(p);
+    if(ph<=1){if(typeof autoSave==='function')autoSave(k,1);turnStart(p);
     if(!p.cpu&&G.players.filter(x=>!x.cpu).length>1)log(`${pn(p)}の番です`);
     render();if(typeof turnBanner==='function')await turnBanner(p);
     G.phase=1;await minePhase(p);render();}
-    if(ph<=2){G.phase=2;await sellPhase(p);render();}
-    G.phase=3;await shopPhase(p);refillShop();render();
+    if(ph<=2){G.phase=2;if(typeof autoSave==='function')autoSave(k,2);await sellPhase(p);render();}
+    G.phase=3;if(typeof autoSave==='function')autoSave(k,3);await shopPhase(p);refillShop();render();
    }
-   first=null;G.cur=null;G.loopAt='end';
+   first=null;G.cur=null;G.loopAt='end';if(typeof autoSave==='function')autoSave(G.order.length,1);
    await roundEnd();render();
   }
  }catch(e){if(e!=='stale'){console.error(e);if(G){log('エラー: '+esc(e&&e.message||e),'bad');render();}}}
@@ -311,7 +311,7 @@ async function execMine(p,plan){
    const t=hasTr(tg,'mirror')?-2:bestGemType(tg);if(t===-2)log(`${pn(tg)}の氷晶の鏡に阻まれた`);else if(t>=0){tg.gems[t]--;p.gems[t]++;log(`${pn(p)}は${pn(tg)}から${gn(t)}を1個奪った`);}else log(`${pn(tg)}は宝石を持っていなかった`);}}
   else if(k==='hook'){const tg=G.players[opt.target];if(tg){const vi=tg.tools.findIndex(c=>c.key==='vault');if(vi>=0){p.tools.push(tg.tools.splice(vi,1)[0]);extraW+=3;log(`強奪フック: ${pn(tg)}の金庫を奪った（重さ+3）`,'bad');}}}
   else if(k==='seize'){const tg=G.players[opt.target];if(tg&&tg.tools.length){const c=tg.tools.splice(rnd(tg.tools.length),1)[0];G.toolDeck.push(c);log(`差し押さえ状: ${pn(tg)}の${TOOLS[c.key].n}を道具山札の下へ`,'bad');fxq({type:'toolmove',from:tg.id,to:null,key:c.key});}}
-  else if(k==='apprentice'){const tg=G.players[opt.target];if(tg&&tg.tools.length){const c=tg.tools.splice(rnd(tg.tools.length),1)[0];p.tools.push(c);log(`手癖の悪い弟子: ${pn(tg)}から道具を1枚奪った${p.cpu?'':'（'+TOOLS[c.key].n+'）'}`,'bad');fxq({type:'toolmove',from:tg.id,to:p.id,key:c.key});}}
+  else if(k==='apprentice'){const tg=G.players[opt.target];if(tg&&tg.tools.length){const c=tg.tools.splice(rnd(tg.tools.length),1)[0];p.tools.push(c);log(`手癖の悪い弟子: ${pn(tg)}から道具を1枚奪った${p.cpu||(typeof NET!=='undefined'&&NET.on)?'':'（'+TOOLS[c.key].n+'）'}`,'bad');fxq({type:'toolmove',from:tg.id,to:p.id,key:c.key});}}
   else if(k==='broker')await brokerPick(p);
   else if(k==='junk')await junkPick(p);
   else if(k==='rope')mod-=2;
@@ -533,7 +533,14 @@ function cpuEval(p,plan){
  }
  return ev;
 }
+// 勝利への近さ（0〜1）：つよいCPUがトップを狙うのに使う
+function progressOf(o){return Math.max(o.gold/WIN_GOLD,o.treasures.length/TREASURE_WIN,jewelCount(o)/JEWEL_NEED,monoBest(o)/MONO_NEED);}
+const cpuNoise=p=>[2.2,0.3,0.05][p.lvl==null?1:p.lvl];
+function hardAdapt(p){ // つよいCPU：その時いちばん近い勝ち方に切り替える
+ p.risk=0.9;const sc={gold:p.gold/WIN_GOLD,treasure:(p.treasures.length+0.4*(trTarget(p)&&trTarget(p).miss<=1?1:0))/TREASURE_WIN,collect:jewelCount(p)/JEWEL_NEED*0.9,mono:monoBest(p)/MONO_NEED*0.9};
+ if(G.round>=2)p.strat=Object.entries(sc).sort((a,b)=>b[1]-a[1])[0][0];}
 function cpuMine(p){
+ if(p.lvl===2)hardAdapt(p);
  const maxK=maxPieces(p);let best={ev:0.25,act:{type:'skip'}};
  if(maxK>0){
   const uniq={};p.tools.forEach(c=>{if(['rope','bribe','lantern','brush','magnet','memo'].includes(c.key)&&!uniq[c.key])uniq[c.key]=c;});
@@ -544,15 +551,15 @@ function cpuMine(p){
     const tools=tl.filter((_,b)=>m>>b&1);if(tools.length>k)continue;
     if(tools.some(c=>c.key==='memo')&&G.dice[s.gem.type]<=1)continue;
     const plan={sq:i,pieces:k,tools:tools.map(c=>({id:c.id,key:c.key,opt:c.key==='memo'?{die:s.gem.type,delta:-1}:{}}))};
-    const ev=cpuEval(p,plan)+Math.random()*0.3;
+    const ev=cpuEval(p,plan)+Math.random()*cpuNoise(p);
     if(ev>best.ev)best={ev,act:{type:'mine',plan}};
    }});
  }
  if(p.tools.some(c=>c.key==='notice')){const pick=p.tools.some(c=>c.key==='lockpick');
   G.players.forEach(o=>{if(o.id===p.id)return;const vault=hasVault(o);if(vault&&!pick)return;const t=bestGemType(o);if(t<0)return;
-   let e=0;for(let r=1;r<=4;r++)e+=Math.min(r,o.gems[t])/4;const ev=e*G.dice[t]-2;
+   let e=0;for(let r=1;r<=4;r++)e+=Math.min(r,o.gems[t])/4;let ev=e*G.dice[t]-2;if(p.lvl===2)ev+=progressOf(o)>=0.75?2.5:0;if(p.lvl===0&&Math.random()<0.6)return;
    if(ev>best.ev)best={ev,act:{type:'notice',target:o.id,pick:vault}};});}
- if(best.act.type==='mine'){const pl=best.act.plan;const lead=G.players.filter(o=>o.id!==p.id&&o.tools.length).sort((a,b)=>b.tools.length-a.tools.length)[0];
+ if(best.act.type==='mine'&&!(p.lvl===0&&Math.random()<0.6)){const pl=best.act.plan;const lead=G.players.filter(o=>o.id!==p.id&&o.tools.length).sort((a,b)=>p.lvl===2?progressOf(b)-progressOf(a)||b.tools.length-a.tools.length:b.tools.length-a.tools.length)[0];
   if(lead)for(const k of ['apprentice','seize']){const c=p.tools.find(x=>x.key===k);if(c&&pl.tools.length<pl.pieces&&!pl.tools.some(x=>x.id===c.id)){const t2={...pl,tools:[...pl.tools,{id:c.id,key:k,opt:{target:lead.id}}]};if(cpuEval(p,t2)>0.2)best.act.plan=t2;}}}
  return best.act;
 }
@@ -563,6 +570,7 @@ async function cpuDeliver(p){
  const val=o=>TREASURES[o.c.key].cost.reduce((s,n,t)=>s+n*G.dice[t],0);opts.sort((a,b)=>val(a)-val(b));
  const o=opts[0],v=val(o);
  if((p.strat==='collect'||p.strat==='mono')&&p.treasures.length===0)return;
+ if(p.lvl===0&&Math.random()<0.5)return;
  if(!(trKeen(p)||v<=7||p.treasures.length>=TREASURE_WIN-1))return;
  if(p.gold>=WIN_GOLD-4&&p.treasures.length<TREASURE_WIN-1&&p.strat!=='treasure')return;
  G.status=`${p.name}がお宝を納品中…`;render();await sleep(400);await execDeliver(p,o.i);}
@@ -590,7 +598,8 @@ async function cpuShop(p){
   let best=-1,bs=0;
   G.shop.forEach((c,i)=>{if(!c)return;const pr=toolPrice(c);if(p.gold-pr<1)return;
    let s=toolScore(p,c.key)-pr*0.5;
-   if(p.tools.length>=HAND_MAX)s-=Math.min(...p.tools.map(x=>toolScore(p,x.key)))+1;
+   if(p.lvl===0)s=Math.random()*4-pr*0.3;
+   if(p.tools.length>=handMax(p))s-=Math.min(...p.tools.map(x=>toolScore(p,x.key)))+1;
    if(s>bs){bs=s;best=i;}});
   if(best<0||bs<1.5)break;
   await execBuy(p,best);
