@@ -466,10 +466,7 @@ function execSell(p,arr){
 }
 async function sellPhase(p){
  if(p.cpu){await cpuDeliver(p);if(sellBanned(p)){if(sumGems(p))log(`${pn(p)}は換金できない`);return;}G.status=`${p.name}が換金中…`;render();await sleep(500);cpuSell(p);return;}
- if(!sumGems(p))return;
- const arr=await new Promise(res=>{G.ui={mode:'sell',sell:[0,0,0,0,0],resolve:res};render();});
- G.ui={mode:'idle'};
- if(!sellBanned(p)&&arr.some(n=>n>0))execSell(p,arr);
+ // 人の手番では、換金・お宝の納品は「②取引」（shopPhase）の中で買い物と一緒に行う
 }
 async function execDeliver(p,i){
  const c=G.trShow[i];if(!canDeliver(p,c))return false;const cost=TREASURES[c.key].cost;
@@ -497,7 +494,7 @@ async function execBuy(p,idx){
 }
 async function shopPhase(p){
  if(p.cpu){G.status=`${p.name}が買い物中…`;render();await sleep(600);await cpuShop(p);return;}
- await new Promise(res=>{G.ui={mode:'shop',hired:false,resolve:res};render();});
+ await new Promise(res=>{G.ui={mode:'shop',hired:false,sell:[0,0,0,0,0],sold:false,delivered:false,resolve:res};render();});
  G.ui={mode:'idle'};
 }
 

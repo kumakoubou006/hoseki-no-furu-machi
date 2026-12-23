@@ -36,7 +36,7 @@ async def main():
         mx,my=await ctr(pg,'.mtok');tx,ty=await pg.evaluate(PROJ,[x1,-0.3]);await drag(pg,mx,my,tx,ty);await pg.wait_for_timeout(900)
         gx,gy=await pg.evaluate(PROJ,[x1,-3.65]);await pg.mouse.click(gx,gy)
         await pg.wait_for_timeout(2600);await pg.screenshot(path=f'tr_{TAG}_reveal.png')
-        await waitfor(pg,"()=>window.T.G.ui.mode==='sell'",100)
+        await waitfor(pg,"()=>window.T.G.ui.mode==='shop'",100)
         print('treasures after chest',await pg.evaluate("()=>window.T.G.players.find(p=>!p.cpu).treasures.map(c=>c.key)"))
         await pg.wait_for_timeout(1800);await pg.screenshot(path=f'tr_{TAG}_sell.png')
         await pg.locator('.trc.ok').first.click();await pg.wait_for_timeout(600);await pg.screenshot(path=f'tr_{TAG}_confirm.png')
@@ -44,7 +44,7 @@ async def main():
         await pg.wait_for_timeout(2200);await pg.screenshot(path=f'tr_{TAG}_after.png')
         print('treasures',await pg.evaluate("()=>window.T.G.players.find(p=>!p.cpu).treasures.length"),'delivered',await pg.evaluate("()=>window.T.G.ui.delivered"),'show',await pg.evaluate("()=>window.T.G.trShow.filter(Boolean).length"))
         await pg.evaluate("()=>{const G=window.T.G;G.players.find(p=>!p.cpu).treasures.push(G.trDeck.shift());}")
-        await pg.click('[data-act=sellok]');await pg.wait_for_timeout(500)
+        await pg.wait_for_timeout(300)
         await pg.click('[data-act=endturn]')
         ok=False
         for i in range(200):

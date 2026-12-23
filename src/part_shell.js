@@ -77,8 +77,7 @@ function howHTML(tab){
   tt([['宝石カード','個数 × ダイスの目'],['現物の宝石','ダイスの目 × 個数'],['道具','カードの重さ'],['コマ','1つにつき 1']],['重さに入るもの','重さ']);
  else if(tab==='turn')b=tt([
   ['①','採掘','マスにコマを置き、道具をセットして天井のカードをめくる'],
-  ['②','換金','宝石を換金所へ。お宝の納品もここ（1ターン1回）'],
-  ['③','買い物','鉱夫を雇う か 道具を買う（どちらか一方）'],
+  ['②','取引','好きな順番で：宝石の換金（1回）・お宝の納品（1回）・鉱夫を雇う か 道具を買う（どちらか一方）'],
   ['🔁','ラウンド終了','勝利判定 → 補充 → 相場ダイス → 道具売り場の入れ替え → イベント']],['','やること','内容'])+
   tt([['成功','コマ1つにつき'+capPer()+'個まで持ち帰る。残りはマスに置かれる'],['崩落','地盤の効果。コマ・道具・宝石を失う']],['結果','どうなる'])+
   tt([['雇う','鉱夫置き場をタップ → ダイス → 雇うか決める（ダイスを振ったら道具は買えない）'],['買う','カードを選んで「購入する」（2ラウンド目から 左−2・中−1）']],['買い物','手順']);
@@ -93,7 +92,7 @@ function howHTML(tab){
  else if(tab==='ground')b=`<p class="mut sm">崩落したときに表になり、効果が出る。恒常効果は場に残る（最大${SLOT_MAX}枚）。</p>`+cl(GROUND_LIST.map(([h,k])=>[im('grf',k,h),GROUND_DEF[k].n,['硬度'+h,GROUND_DEF[k].k==='c'?'恒常':['vein','luck','blessing'].includes(k)?'幸運':'一過性'],GROUND_DEF[k].d]));
  else if(tab==='tool')b=cl(Object.keys(TOOLS).map(k=>{const d=TOOLS[k];return [im('tool',k),d.n,[coinI+d.price,'重さ'+d.w,d.cons?'消耗':'非消耗',TIMING[d.t],d.qty+'枚'],d.d];}))+`<p class="mut sm">直前の道具はマスに置いたときだけ使え、重さが加わる。事前の道具は手元で使い、重さは加わらない。</p>`;
  else if(tab==='event')b=`<p class="mut sm">ラウンド終了時に1枚公開され、次のラウンドの間だけ効く。</p>`+cl(Object.keys(EVENTS).map(k=>[im('ev',k),EVENTS[k].n,[EVENTS[k].qty+'枚'],EVENTS[k].d]));
- else if(tab==='tr')b=cl(Object.keys(TREASURES).map(k=>{const d=TREASURES[k];return [im('trf',k),d.n,[costChips(d.cost,null)],d.d];}))+`<p class="mut sm">表向き${TR_SHOW}枚から、②換金のときに1ターン1回納品できる。お宝は奪われない。</p>`;
+ else if(tab==='tr')b=cl(Object.keys(TREASURES).map(k=>{const d=TREASURES[k];return [im('trf',k),d.n,[costChips(d.cost,null)],d.d];}))+`<p class="mut sm">表向き${TR_SHOW}枚から、②取引のときに1ターン1回納品できる。お宝は奪われない。</p>`;
  return tabs+`<div class="rules how">${b}</div>`;}
 showRules=function(tab='basic'){modalAsk({title:'あそびかた',state:{tab},view:s=>howHTML(s.tab)+closeBtn(),act:(s,a,v)=>{if(a==='tab'){s.tab=v;return null;}return {done:1};}});};
 

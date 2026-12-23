@@ -128,6 +128,12 @@ body.lite *{animation-duration:.01s!important}
 /* 下のパネルの高さを固定（中身で高さが変わって盤面がずれないように） */
 @media (orientation:portrait){#sheet:not(.min){height:min(50vh,540px)}}
 @media (orientation:portrait) and (max-width:700px){#sheet:not(.min){height:min(44vh,440px)}}
+/* 自分のお宝（手札の左上） */
+#hand3 .htr{position:absolute;left:8px;bottom:30px;display:flex;align-items:center;gap:3px;pointer-events:auto;background:#0b0816dd;border:1.5px solid #ffd98a99;color:#ffd98a;border-radius:10px;padding:3px 7px;font-size:12px;font-family:inherit;cursor:pointer}
+#hand3 .htr b{font-size:15px}#hand3 .htr img{width:20px;height:28px;border-radius:3px;margin-left:2px;box-shadow:0 1px 3px #000a}
+#hand3 .htr.z{border-color:#ffffff33;color:var(--mut)}
+#hand3.selling .htr{bottom:auto;top:-128px}
+.dl.matl.tight .nm{display:none}.dl.matl.tight .mtr{margin-left:0}.dl.matl .mtr{display:inline-flex;align-items:center;gap:1px;margin-left:5px;color:#ffd98a}.dl.matl .mtr.z{opacity:.5;color:inherit}
 </style>
 </head>
 <body>

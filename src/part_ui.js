@@ -42,7 +42,7 @@ function renderHUD(){
   ${G.event?`<button class="chip echip" data-act="event">${EVENTS[G.event.key].n}</button>`:''}
   ${G.slots.map((c,k)=>`<button class="chip slotchip" data-act="slot" data-v="${k}">${GROUND_DEF[c.key].n}</button>`).join('')}
   ${G.sellBan?`<span class="chip badge bad">有害ガス：換金停止</span>`:''}${NET.on?`<button class="chip" id="chatbtn" data-chat="open" aria-label="チャット">💬<i>${NX.unread||''}</i></button>`:''}</div>
- <div class="hrow">${G.order.map(id=>{const p=G.players[id];return `<button class="chip pchip ${G.cur===id?'cur':''}" style="--pc:${p.color}" data-act="pinfo" data-v="${id}" aria-label="${esc(p.name)}の持ち物"><span class="pn">${esc(p.name)}</span><span class="pg"><span class="coin"></span><b>${p.gold}</b></span><span class="gs">${p.gems.map((n,t)=>`<span class="${n?'':'z'}">${gimg(t,15)}<b>${n}</b></span>`).join('')}</span><span class="pm"><i class="mp"></i>${p.pieces}<i class="cb"></i>${p.tools.length}<span class="ptr ${p.treasures.length?'':'z'}">${chimg(14)}${p.treasures.length}</span></span></button>`;}).join('')}</div>`;
+ <div class="hrow">${G.order.map(id=>{const p=G.players[id];return `<button class="chip pchip ${G.cur===id?'cur':''}" style="--pc:${p.color}" data-act="pinfo" data-v="${id}" aria-label="${esc(p.name)}の持ち物"><span class="pn">${esc(p.name)}</span><span class="pg"><span class="coin"></span><b>${p.gold}</b></span><span class="gs">${p.gems.map((n,t)=>`<span class="${n?'':'z'}">${gimg(t,15)}<b>${n}</b></span>`).join('')}</span><span class="pm"><i class="mp"></i>${p.pieces}<i class="cb"></i>${p.tools.length}<span class="ptr ${p.treasures.length?'':'z'}">${chimg(14)}${p.treasures.length}/${TREASURE_WIN}</span></span></button>`;}).join('')}</div>`;
 }
 function renderTabs(){
  const cur=G.cur!=null?G.players[G.cur]:null,need=cur&&mine(cur)&&G.ui.mode!=='idle';
@@ -55,7 +55,7 @@ function renderSheet(){
  sc.innerHTML=TAB==='act'?renderAct():TAB==='shop'?renderShopTab():TAB==='pl'?renderPlayers():renderLog();
  if(prevTab===TAB)sc.scrollTop=top;sc.__tab=TAB;
 }
-const phaseHead=(n,p)=>`<div class="phead"><div class="phases">${['採掘','換金','買い物'].map((s,i)=>`<span class="${i+1===n?'on':''}">${'①②③'[i]}${s}</span>`).join('')}</div><div class="who">${pn(p)} <span class="coin"></span>${p.gold} ・ ⛏${p.pieces}</div></div>`;
+const phaseHead=(n,p)=>`<div class="phead"><div class="phases">${['採掘','取引'].map((s,i)=>`<span class="${i+1===n?'on':''}">${'①②'[i]}${s}</span>`).join('')}</div><div class="who">${pn(p)} <span class="coin"></span>${p.gold} ・ ⛏${p.pieces}</div></div>`;
 function handRow(p){if(!p.tools.length)return `<div class="mut sm" style="margin:4px 0 8px">手札の道具：なし</div>`;
  return `<div class="hand">${p.tools.map(c=>`<button class="hc" data-act="viewtool" data-v="${c.key}" aria-label="${TOOLS[c.key].n}"><img src="${artU('tool',c.key)}" alt=""></button>`).join('')}</div>`;}
 function renderAct(){
@@ -160,21 +160,36 @@ function renderSell(p){
  return h;
 }
 function shopGrid(can,p){const sel=G.ui.mode==='shop'?G.ui.shopSel:null;return `<div class="shop">${G.shop.map((c,i)=>c?`<div class="tc ${sel===i?'sel':''}"><button style="background:none;border:0;padding:0;cursor:pointer" data-act="${can?'shopsel':'viewtool'}" data-v="${can?i:c.key}" data-peek="tool:${c.key}" aria-label="${TOOLS[c.key].n}"><img src="${artU('tool',c.key)}" alt="" draggable="false"></button><span class="mut sm" style="text-align:center">${toolPrice(c)<toolPrice(c.key)?`<s>${toolPrice(c.key)}</s> `:''}<span class="coin"></span>${toolPrice(c)}${shopDisc(i)?` <span class="badge gold">−${shopDisc(i)}</span>`:''}</span></div>`:`<div class="tc empty">補充待ち</div>`).join('')}</div>`;}
+function sellBlock(p){
+ // 換金（1ターンに1回）。人の手番では買い物・納品と同じ「②取引」の中で行う
+ const u=G.ui,can=p.gems.some((n,t)=>t!==DIA&&n>0);
+ if(u.sold)return `<div class="lbl mut sm">換金</div><div class="exsum">このターンは換金しました</div>`;
+ if(sellBanned(p))return `<div class="lbl mut sm">換金</div><p class="warn">${evIs('embargo')?'宝石の禁輸措置':'有害ガスの充満'}により、今は換金できません（お宝の納品と買い物はできます）。</p>`;
+ if(!can)return `<div class="lbl mut sm">換金</div><div class="exsum"><span class="mut">売れる宝石を持っていません</span></div>`;
+ const lim=hasSlot('limit')?2:Infinity,sum=u.sell.reduce((a,b)=>a+b,0),gold=u.sell.reduce((s,n,t)=>s+n*G.dice[t],0),bonus=u.sell.filter(n=>n>0).length*hasSlot('boom');
+ return `<div class="lbl mut sm">換金（1ターンに1回）</div><div class="hint">下の宝石を<b>タップ</b>するか、上へ引き出して盤上の<b>換金所</b>へ。置いた宝石はタップで戻せます。${lim<9?' <b>出力規制：2個まで</b>':''}${hasSlot('boom')?' 特需：種類ごと＋'+hasSlot('boom'):''}</div>
+ <div class="exsum">${sum?u.sell.map((n,t)=>n?`<span>${gimg(t,20)}×${n}</span>`:'').join(''):'<span class="mut">換金所はまだ空です</span>'}<span class="to">→ <span class="coin"></span><b>${gold+bonus}</b></span></div>
+ ${sum?`<div class="row end"><button class="btn ghost" data-act="sellclear">全部戻す</button><button class="btn primary" data-act="sellok">換金する</button></div>`:''}`;}
 function renderShopPhase(p){
- const u=G.ui,H=u.hire;let h=phaseHead(3,p);
+ const u=G.ui,H=u.hire;let h=phaseHead(2,p);
+ h+=`<div class="hint">換金・お宝の納品・道具の購入（または鉱夫の雇用）を、好きな順番でできます。</div>`;
+ h+=sellBlock(p);
+ h+=trPanel(p);
+ h+=`<div class="lbl mut sm">買い物（道具の購入か鉱夫の雇用のどちらか一方）</div>`;
  if(H==='rolling')h+=`<div class="hirebox"><span class="d4big roll"><b>?</b></span><div>雇用費のダイスを振っています…</div></div>`;
  else if(H&&H.cost!=null)h+=`<div class="hirebox"><span class="d4big"><b>${H.r}</b></span><div>出目 ${H.r}${H.u?'＋組合'+H.u:''}${H.c?'−羅針盤'+H.c:''} → 雇用費 <span class="coin"></span><b>${H.cost}</b><div class="row" style="margin:6px 0 0"><button class="btn" data-act="hireno">雇わない</button><button class="btn primary" data-act="hireyes" ${p.gold<H.cost?'disabled':''}>${p.gold<H.cost?'金貨が足りません':'雇う'}</button></div></div></div>`;
  else if(u.hired)h+=`<div class="exsum">鉱夫を雇いました。このターンは道具を買えません</div>`;
  else if(u.hireDone)h+=`<div class="exsum">雇用のダイスを振ったので、このターンは道具を買えません</div>`;
  const canBuy=!u.hired&&!u.hireDone&&!u.hire;
  if(canBuy){const c=u.shopSel!=null?G.shop[u.shopSel]:null;
-  h+=`<div class="hint">道具売り場のカードを<b>タップで選択</b>、<b>長押しで効果</b>。${u.bought?'':'鉱夫を雇うときは盤上の<b>鉱夫置き場</b>をタップ（雇用と購入はどちらか一方）。'}</div>`;
-  h+=c?`<div class="sum"><img src="${artU('tool',c.key)}" alt=""><div style="flex:1"><b>${TOOLS[c.key].n}</b><div class="k">${TOOLS[c.key].d}</div></div><div><div class="k">価格</div><b><span class="coin"></span>${toolPrice(c)}</b></div></div>`:`<div class="exsum"><span class="mut">カードが選ばれていません</span></div>`;}
+  h+=`<div class="hint">道具売り場のカードを<b>タップで選択</b>、<b>長押しで効果</b>。${u.bought?'':'鉱夫を雇うときは盤上の<b>鉱夫置き場</b>をタップ。'}</div>`;
+  h+=c?`<div class="sum"><img src="${artU('tool',c.key)}" alt=""><div style="flex:1"><b>${TOOLS[c.key].n}</b><div class="k">${TOOLS[c.key].d}</div></div><div><div class="k">価格</div><b><span class="coin"></span>${toolPrice(c)}</b></div></div>`:'';}
  h+=shopGrid(canBuy,p);
- return h+`<div class="actbar">${canBuy?`<button class="btn primary" data-act="buysel" ${u.shopSel==null||!G.shop[u.shopSel]||p.gold<toolPrice(G.shop[u.shopSel])?'disabled':''}>購入する</button>`:''}<button class="btn ${canBuy?'':'primary'}" data-act="endturn">ターン終了</button></div>`;
+ const staged=!u.sold&&u.sell&&u.sell.some(n=>n>0);
+ return h+`<div class="actbar">${canBuy&&u.shopSel!=null&&G.shop[u.shopSel]?`<button class="btn primary" data-act="buysel" ${p.gold<toolPrice(G.shop[u.shopSel])?'disabled':''}>購入する</button>`:''}<button class="btn ${canBuy&&u.shopSel!=null?'':'primary'}" data-act="endturn">${staged?'売らずにターン終了':'ターン終了'}</button></div>`;
 }
 function renderShopTab(){const p=G.cur!=null?G.players[G.cur]:null,can=G.ui.mode==='shop'&&p&&mine(p);
- return `<div class="lbl mut sm">道具売り場（山札${G.toolDeck.length}枚）${can?'':'・買い物フェイズに購入できます'}</div>${shopGrid(can,p)}`;}
+ return `<div class="lbl mut sm">道具売り場（山札${G.toolDeck.length}枚）${can?'':'・自分の「②取引」で購入できます'}</div>${shopGrid(can,p)}`;}
 function renderPlayers(){
  const humans=G.players.filter(x=>!x.cpu).length;
  const bar=(v,m)=>`<i><span style="width:${clamp(v/m*100,0,100)}%"></span></i>`;
@@ -189,9 +204,10 @@ function renderPlayers(){
 function renderLog(){return G.log.slice(0,150).map(l=>`<div class="l ${l.cls}">${l.html}</div>`).join('');}
 function buildLabels(){const L=$('#labels');L.innerHTML='';L.__els=[];L.__flash=[];L.__price=[];L.__ex=(()=>{const e=document.createElement('div');e.className='dl exl';L.appendChild(e);return e;})();L.__cue=G.squares.map(()=>{const e=document.createElement('div');e.className='dl cue';e.innerHTML='<span>タップでめくる</span>';e.style.display='none';L.appendChild(e);return e;});L.__mat=G.order.map(id=>{const p=G.players[id],e=document.createElement('div');e.className='dl matl';e.innerHTML=`<span class="mn" style="--pc:${p.color}">${esc(p.name)}</span>`;L.appendChild(e);return e;});L.__shop=[0,1,2].map(()=>{const e=document.createElement('div');e.className='dl shopl';L.appendChild(e);return e;});L.__dia=(()=>{const e=document.createElement('div');e.className='dl shopl';L.appendChild(e);return e;})();L.__tr=[...Array(TR_SHOW)].map(()=>{const e=document.createElement('div');e.className='dl shopl trl';L.appendChild(e);return e;});G.squares.forEach((_,i)=>{const d=document.createElement('div');d.className='dl';L.appendChild(d);L.__els[i]=d;const pe=document.createElement('div');pe.className='dl price';L.appendChild(pe);L.__price[i]=pe;});}
 function updateLabels(){const L=$('#labels');if(!L.__els)return;
- if(L.__ex){const c=G.cur!=null?G.players[G.cur]:null,u2=G.ui,on=c&&mine(c)&&u2.mode==='sell'&&u2.sell&&u2.sell.some(n=>n>0);if(on){const g=u2.sell.reduce((s,n,t)=>s+n*G.dice[t],0),b=u2.sell.filter(n=>n>0).length*hasSlot('boom');L.__ex.innerHTML=`<span class="pt"><span class="coin"></span><b>${g+b}</b></span>`;L.__ex.style.display='';}else L.__ex.style.display='none';}
+ if(L.__ex){const c=G.cur!=null?G.players[G.cur]:null,u2=G.ui,on=c&&mine(c)&&u2.mode==='shop'&&!u2.sold&&u2.sell&&u2.sell.some(n=>n>0);if(on){const g=u2.sell.reduce((s,n,t)=>s+n*G.dice[t],0),b=u2.sell.filter(n=>n>0).length*hasSlot('boom');L.__ex.innerHTML=`<span class="pt"><span class="coin"></span><b>${g+b}</b></span>`;L.__ex.style.display='';}else L.__ex.style.display='none';}
  {const c=G.cur!=null?G.players[G.cur]:null,u2=G.ui;L.__cue&&L.__cue.forEach((e,i)=>{e.style.display=(c&&mine(c)&&u2.mode==='mine'&&!u2.notice&&u2.sq===i&&!planError(c))?'':'none';});}
  if(L.__dia)L.__dia.innerHTML=`<span class="pt"><small>重さ</small><b>${G.dice[DIA]}</b></span>`;
+ L.__mat&&L.__mat.forEach((e,k)=>{const p=G.players[G.order[k]];if(!p)return;const sg=p.name+'|'+p.treasures.length;if(e.__sg===sg)return;e.__sg=sg;e.innerHTML=`<span class="mn" style="--pc:${p.color}"><span class="nm">${esc(p.name)}</span><span class="mtr ${p.treasures.length?'':'z'}">${chimg(12)}${p.treasures.length}/${TREASURE_WIN}</span></span>`;});
  L.__tr&&L.__tr.forEach((e,i)=>{const c=G.trShow[i];e.style.display=c?'':'none';if(c){const p=curP(),me=p&&mine(p)?p:null;e.innerHTML=`<span class="pt">${costChips(TREASURES[c.key].cost,me,1)}</span>`;}});
  L.__shop&&L.__shop.forEach((e,i)=>{const c=G.shop[i];e.style.display=c?'':'none';if(c){const pr=toolPrice(c),base=toolPrice(c.key);e.innerHTML=`<span class="pt">${pr<base?`<s>${base}</s>`:''}<span class="coin"></span><b>${pr}</b></span>`;}});
  G.squares.forEach((s,i)=>{const el=L.__els[i];if(!s.ground){el.innerHTML=`<span class="nm">マス${i+1} 爆破済</span>`;}
@@ -236,14 +252,14 @@ async function handle(a,v){
  if(a==='pinfo'){showPlayer(+v);return;}
  if(a==='nosell'){toast('ダイヤは売れません（お宝の納品や独占に使えます）');return;}
  if(a==='viewtr'){showCard('trf',v);return;}
- if(a==='shopsel'&&!(G&&G.cur!=null&&mine(G.players[G.cur])&&G.ui.mode==='shop')){const c=G.shop[+v];if(c)showCard('tool',c.key,null,'<p class="mut sm" style="text-align:center">自分の「③買い物」で購入できます</p>');return;}
+ if(a==='shopsel'&&!(G&&G.cur!=null&&mine(G.players[G.cur])&&G.ui.mode==='shop')){const c=G.shop[+v];if(c)showCard('tool',c.key,null,'<p class="mut sm" style="text-align:center">自分の「②取引」で購入できます</p>');return;}
  if(a==='trcard'){const i=+v,c=G&&G.trShow[i];if(!c)return;const p=curP(),u=G.ui;
-  if(!(p&&mine(p)&&u.mode==='sell')){showCard('trf',c.key,null,`<p class="mut sm" style="text-align:center">納品に必要な宝石：${costChips(TREASURES[c.key].cost,null)}<br>自分の「②換金」のとき、1ターンに1回納品できます</p>`);return;}
+  if(!(p&&mine(p)&&u.mode==='shop')){showCard('trf',c.key,null,`<p class="mut sm" style="text-align:center">納品に必要な宝石：${costChips(TREASURES[c.key].cost,null)}<br>自分の「②取引」のとき、1ターンに1回納品できます</p>`);return;}
   if(u.delivered){showCard('trf',c.key,null,'<p class="mut sm" style="text-align:center">このターンはもう納品しました</p>');return;}
   const cost=TREASURES[c.key].cost,ok=canDeliver(p,c);
   const r2=await modalAsk({title:ok?'お宝を獲得しますか？':'宝石が足りません',state:{},view:()=>`<div class="cardview"><img src="${artU('trf',c.key)}" alt="${TREASURES[c.key].n}"></div><p><b>${TREASURES[c.key].n}</b>：${TREASURES[c.key].d}</p><p>納品する宝石：<span class="costrow">${costChips(cost,p)}</span></p><p class="mut sm">${ok?'納品した宝石は宝石置き場へ戻ります。納品は1ターンに1回です。':'赤い宝石が足りません。'}</p><div class="row end"><button class="btn ghost" data-mact="no">${ok?'やめる':'閉じる'}</button>${ok?'<button class="btn primary" data-mact="yes">納品する</button>':''}</div>`,act:(s,x)=>({done:x})});
   if(r2!=='yes'||G.ui!==u||u.delivered)return;u.delivered=true;await execDeliver(p,i);if(u.sell)for(let t=0;t<NG;t++)u.sell[t]=Math.min(u.sell[t],p.gems[t]);buzz([10,40,20]);render();return;}
- if(a==='poolhire'){const c=G&&G.cur!=null?G.players[G.cur]:null,u=G&&G.ui;if(!(c&&mine(c)&&u.mode==='shop')){toast('鉱夫置き場：自分の「③買い物」で鉱夫を雇えます');return;}
+ if(a==='poolhire'){const c=G&&G.cur!=null?G.players[G.cur]:null,u=G&&G.ui;if(!(c&&mine(c)&&u.mode==='shop')){toast('鉱夫置き場：自分の「②取引」で鉱夫を雇えます');return;}
   if(u.hired||u.hire){return;}if(u.hireDone){toast('このターンはもう雇用のダイスを振りました');return;}if(u.bought){toast('道具を購入したターンは鉱夫を雇えません');return;}if(c.pieces>=PIECE_MAX){toast('鉱夫は上限の5人です');return;}
   const r=await modalAsk({title:'鉱夫を雇いますか？',state:{},view:()=>`<p>4面ダイスを振って雇用費を決めます（出目${hasSlot('union')?'＋'+hasSlot('union'):''}${hasTr(c,'compass')?'−'+hasTr(c,'compass')+'（羅針盤）':''}と同じ枚数の金貨）。費用を見てから、雇うかどうか選べます。</p><p class="warn">ダイスを振ると、このターンは道具を購入できなくなります。</p><p class="mut sm">所持金 <span class="coin"></span>${c.gold}</p><div class="row end"><button class="btn" data-mact="no">やめる</button><button class="btn primary" data-mact="yes">ダイスを振る</button></div>`,act:(s,x)=>({done:x})});
   if(r!=='yes')return;u.shopSel=null;u.hire='rolling';sfx('dice');render();await sleep(950);if(G.ui!==u)return;u.hire=hireRoll(c);buzz([10,40,20]);log(`${pn(c)}は雇用のダイスを振った：${u.hire.r}${u.hire.u?'＋'+u.hire.u:''}`);render();return;}
@@ -253,7 +269,7 @@ async function handle(a,v){
   if(r!=='yes'||G.ui!==u)return;const idx=u.shopSel;u.shopSel=null;await execBuy(c,idx);u.bought=true;buzz();sfx('buy');render();return;}
  if(a==='tutoff'){TUT.on=false;try{localStorage.setItem('hoseki_tut_v1','1');}catch(_){}render();return;}
  if(a==='shopcard'){const i=+v,c=G.shop[i];if(!c)return;const p=G.cur!=null?G.players[G.cur]:null,can=G.ui.mode==='shop'&&p&&mine(p)&&!G.ui.hired,pr=toolPrice(c);
-  const r=await modalAsk({title:'道具売り場',state:{},view:()=>`<div class="cardview"><img src="${artU('tool',c.key)}" alt=""></div><p style="text-align:center">価格 <span class="coin"></span><b>${pr}</b>${pr!==TOOLS[c.key].price?`（元${TOOLS[c.key].price}）`:''}${can?` ・ 所持金 <span class="coin"></span>${p.gold}`:''}</p>${can?`<div class="row end"><button class="btn" data-mact="no">やめる</button><button class="btn primary" data-mact="buy" ${p.gold<pr?'disabled':''}>${p.gold<pr?'金貨が足りません':'買う'}</button></div>`:`<p class="mut sm" style="text-align:center">自分の手番の「③買い物」で購入できます</p>${closeBtn()}`}`,act:(s,x)=>({done:x})});
+  const r=await modalAsk({title:'道具売り場',state:{},view:()=>`<div class="cardview"><img src="${artU('tool',c.key)}" alt=""></div><p style="text-align:center">価格 <span class="coin"></span><b>${pr}</b>${pr!==TOOLS[c.key].price?`（元${TOOLS[c.key].price}）`:''}${can?` ・ 所持金 <span class="coin"></span>${p.gold}`:''}</p>${can?`<div class="row end"><button class="btn" data-mact="no">やめる</button><button class="btn primary" data-mact="buy" ${p.gold<pr?'disabled':''}>${p.gold<pr?'金貨が足りません':'買う'}</button></div>`:`<p class="mut sm" style="text-align:center">自分の手番の「②取引」で購入できます</p>${closeBtn()}`}`,act:(s,x)=>({done:x})});
   if(r==='buy'&&G.ui.mode==='shop'){if(G.ui.hired){toast('雇用したターンは道具を買えません');return;}await execBuy(p,i);G.ui.bought=true;buzz();render();}return;}
  if(a==='viewtool'){showCard('tool',v);return;}
  if(a==='viewsq'){showDistrict(+v);return;}
@@ -281,10 +297,10 @@ async function handle(a,v){
   case 'ntarget':u.nTarget=+v;render();break;
   case 'npick':u.nPick=!u.nPick;render();break;
   case 'nsteal':{const s=u.steal;if(!s||!s.types.length)return;buzz(20);fin({type:'notice',target:s.pid,pick:u.nPick&&p.tools.some(c=>c.key==='lockpick'),types:[...s.types]});break;}
-  case 'sell':{const [t,d]=v.split(',').map(Number),lim=hasSlot('limit')?2:Infinity,sum=u.sell.reduce((x,y)=>x+y,0);if(d>0&&(sum>=lim||u.sell[t]>=p.gems[t]))return;u.sell[t]=clamp(u.sell[t]+d,0,p.gems[t]);render();break;}
-  case 'sellmax':{const lim=hasSlot('limit')?2:Infinity;let left=lim;u.sell=[0,0,0,0,0];[0,1,2,3,4].sort((x,y)=>G.dice[y]-G.dice[x]).forEach(t=>{const q=Math.min(left,p.gems[t]);u.sell[t]=q;left-=q;});render();break;}
+  case 'sell':{if(u.sold)return;const [t,d]=v.split(',').map(Number),lim=hasSlot('limit')?2:Infinity,sum=u.sell.reduce((x,y)=>x+y,0);if(d>0&&(sum>=lim||u.sell[t]>=p.gems[t]))return;u.sell[t]=clamp(u.sell[t]+d,0,p.gems[t]);render();break;}
+  case 'sellmax':{if(u.sold)return;const lim=hasSlot('limit')?2:Infinity;let left=lim;u.sell=[0,0,0,0,0];[0,1,2,3,4].sort((x,y)=>G.dice[y]-G.dice[x]).forEach(t=>{const q=Math.min(left,p.gems[t]);u.sell[t]=q;left-=q;});render();break;}
   case 'sellclear':u.sell=[0,0,0,0,0];render();break;
-  case 'sellok':tutDone('sell');fin(sellBanned(p)?[0,0,0,0,0]:u.sell);break;
+  case 'sellok':{if(u.mode!=='shop'||u.sold)return;tutDone('sell');const arr=u.sell;u.sell=[0,0,0,0,0];if(sellBanned(p)||!arr.some(n=>n>0))return render();u.sold=true;execSell(p,arr);buzz([10,30,10]);render();break;}
   case 'hire_old':{if(u.mode!=='shop'||u.hired||u.hire||u.hireDone)return;if(u.bought){toast('道具を買ったターンは雇えません');return;}u.hire='rolling';render();await sleep(950);if(G.ui!==u)return;u.hire=hireRoll();buzz([10,40,20]);log(`${pn(p)}は雇用のダイスを振った：${u.hire.r}${u.hire.u?'＋'+u.hire.u:''}`);render();break;}
   case 'hireyes':{if(!u.hire||u.hire==='rolling'||p.gold<u.hire.cost)return;hireConfirm(p,u.hire);u.hire=null;u.hired=true;buzz();sfx('hire');render();break;}
   case 'hireno':{u.hire=null;u.hireDone=true;log(`${pn(p)}は雇わなかった`);render();break;}
@@ -346,8 +362,8 @@ function freeMeeples(p){const u=G.ui;return p.pieces-(u.mode==='mine'&&G.cur===p
 function renderHand(){const el=$('#hand3');const p=handOwner();if(!p){el.innerHTML='';el.__peek=0;return;}
  const sel=G.ui&&G.ui.mode==='mine'&&G.cur===p.id?G.ui.sel||{}:{};const shown=p.tools.map((c,k)=>[c,k]).filter(([c])=>!(c.id in sel));const n=shown.length;
  const fm=freeMeeples(p),myTurn=G.cur===p.id&&G.ui.mode==='mine';
- const sellMode=G.cur===p.id&&G.ui.mode==='sell'&&!sellBanned(p);
- let h=`<div class="hlbl">${sellMode?`${esc(p.name)}の宝石`:`${esc(p.name)}の手札 ${p.tools.length}/${handMax(p)}`}</div>`;
+ const sellMode=G.cur===p.id&&G.ui.mode==='shop'&&!G.ui.sold&&!sellBanned(p)&&p.gems.some((n,t)=>t!==DIA&&n>0);
+ let h=`<div class="hlbl">${sellMode?`${esc(p.name)}の宝石`:`${esc(p.name)}の手札 ${p.tools.length}/${handMax(p)}`}</div><button class="htr ${p.treasures.length?'':'z'}" data-act="pinfo" data-v="${p.id}" aria-label="${esc(p.name)}のお宝 ${p.treasures.length}/${TREASURE_WIN}">${chimg(14)}<b>${p.treasures.length}</b>/${TREASURE_WIN}${p.treasures.map(c=>`<img src="${artU('trf',c.key)}" alt="${TREASURES[c.key].n}">`).join('')}</button>`;
  if(sellMode)h+=`<div class="gtoks">${p.gems.map((n,t)=>{const a=n-(G.ui.sell[t]||0);return t===DIA?`<div class="gtok nosell" data-act="nosell" aria-label="ダイヤ（売れない）${n}個"><img src="${artU('gi',t,64)}" alt="" draggable="false"><b>${n}</b><i>売れない</i></div>`:`<div class="gtok ${a>0?'live':''}" data-drag="gem" data-v="${t}" aria-label="${GEMS[t].n} 残り${a}"><img src="${artU('gi',t,64)}" alt="" draggable="false"><b>${a}</b></div>`;}).join('')}</div>`;
  else h+=`<div class="mtok ${myTurn&&fm>0?'live':''}" data-drag="meeple" style="--pc:${p.color}" aria-label="鉱夫コマ 残り${fm}"><i></i><b>${fm}</b><small>鉱夫</small></div>`;
 // 換金中は道具を使わないので、宝石が見えるよう道具カードを出さない
@@ -396,7 +412,7 @@ function dropMeeple(p,tg){const u=G.ui;if(!p||G.cur!==p.id||u.mode!=='mine'){toa
  if(u.sq!==i){if(u.sq!=null&&Object.keys(u.sel).length)toast(`マス${i+1}に移しました（道具は手札に戻りました）`);u.sq=i;u.pieces=1;u.sel={};TAB='act';SHEET_MIN=false;buzz();tutDone('meeple');return;}
  if(u.pieces>=maxPieces(p)){toast(evIs('strike')?'ストライキ中はコマ1つまでです':'これ以上置ける鉱夫がいません');return;}u.pieces++;buzz();toast(`マス${i+1}の鉱夫 ${u.pieces}人`);}
 async function dropShop(p,i,tg,inHand){const u=G.ui;const ok=(tg&&tg.kind==='mat'&&p&&tg.pid===p.id)||inHand;if(!ok){toast('自分の手元か画面下の手札へ運ぶと購入できます');return;}
- if(!p||G.cur!==p.id||u.mode!=='shop'){toast('購入は自分の「③買い物」のときにできます');return;}const c=G.shop[i];if(!c)return;const pr=toolPrice(c);
+ if(!p||G.cur!==p.id||u.mode!=='shop'){toast('購入は自分の「②取引」のときにできます');return;}const c=G.shop[i];if(!c)return;const pr=toolPrice(c);
  if(p.gold<pr){toast(`金貨が足りません（${pr}枚必要）`);return;}if(u.hired){toast('雇用したターンは道具を買えません');return;}await execBuy(p,i);u.bought=true;buzz();toast(`${TOOLS[c.key].n}を購入`);}
 async function dropTool(p,c,tg){
  if(!p||!c)return;const u=G.ui,k=c.key,d=TOOLS[k];
@@ -420,11 +436,11 @@ async function dropTool(p,c,tg){
 // ============ 換金・予告状・取り消し ============
 function buzz(p=14){try{navigator.vibrate&&navigator.vibrate(p);}catch(_){}sfx(Array.isArray(p)?'dice':p>=20?'flip':'place');}
 function buzzSoft(){}
-function dropGem(p,t,tg){const u=G.ui;if(t===DIA){toast('ダイヤは売れません');return;}if(!p||G.cur!==p.id||u.mode!=='sell'){toast('換金は自分の「②換金」のときにできます');return;}
+function dropGem(p,t,tg){const u=G.ui;if(t===DIA){toast('ダイヤは売れません');return;}if(!p||G.cur!==p.id||u.mode!=='shop'||u.sold){toast(u.sold?'換金は1ターンに1回です':'換金は自分の「②取引」のときにできます');return;}
  if(sellBanned(p)){toast('今は換金できません');return;}if(!tg||tg.kind!=='exch'){toast('盤上の換金所へ運んでください');return;}
  const lim=hasSlot('limit')?2:Infinity,sum=u.sell.reduce((a,b)=>a+b,0);if(sum>=lim){toast('出力規制中：換金は2個までです');return;}
  if(u.sell[t]>=p.gems[t]){toast('もう持っていません');return;}u.sell[t]++;buzz();}
-function tapExchange(t){const c=G.cur!=null?G.players[G.cur]:null,u=G.ui;if(!(c&&mine(c)&&u.mode==='sell')){toast('換金所：自分の「②換金」で宝石を置けます');return;}
+function tapExchange(t){const c=G.cur!=null?G.players[G.cur]:null,u=G.ui;if(!(c&&mine(c)&&u.mode==='shop'&&!u.sold)){toast(u.sold?'このターンはもう換金しました':'換金所：自分の「②取引」で宝石を置けます');return;}
  const tt=u.sell[t]>0?t:u.sell.findIndex(n=>n>0);if(tt<0)return;u.sell[tt]--;buzz(8);toast(`${GEMS[tt].n}を手元に戻しました`);render();}
 function tapPile(pid,t){const u=G.ui,c=G.cur!=null?G.players[G.cur]:null;
  if(!(c&&mine(c)&&u.mode==='mine'&&u.notice&&u.steal)){showPlayer(pid);return;}
@@ -448,8 +464,8 @@ function tutDone(k){if(!TUT.on||TUT.done[k])return;TUT.done[k]=1;if(['meeple','f
 function tutStep(){if(!TUT.on||!G||G.over)return null;const c=G.cur!=null?G.players[G.cur]:null,u=G.ui;if(!c||!mine(c))return null;
  if(u.mode==='mine'&&!u.notice){if(u.sq==null&&!TUT.done.meeple)return {k:'meeple',text:'① 右下の鉱夫コマを上へ引き出して、掘りたいマスへ運ぼう（もう一度運ぶと鉱夫が増える）'};
   if(u.sq!=null&&!TUT.done.flip)return {k:'flip',text:'② 道具は長押しで効果、引き出してマスへ。準備ができたら光る天井のカードをタップ'};}
- if(u.mode==='sell'&&!TUT.done.sell&&!sellBanned(c))return {k:'sell',text:'③ 宝石をタップすると換金所へ（タップで戻す）→「換金を確定」。お宝の納品もこのときにできます'};
- if(u.mode==='shop'&&!TUT.done.shop)return {k:'shop',text:'④ 雇用か購入のどちらか一方。雇う→鉱夫置き場をタップ／買う→カードを選んで「購入する」'};
+ if(u.mode==='shop'&&!u.sold&&!TUT.done.sell&&!sellBanned(c)&&c.gems.some((n,t)=>t!==DIA&&n>0))return {k:'sell',text:'③ 宝石をタップすると換金所へ（タップで戻す）→「換金する」。お宝の納品・道具の購入も同じ手順で、順番は自由です'};
+ if(u.mode==='shop'&&!TUT.done.shop)return {k:'shop',text:'④ 雇用と道具の購入はどちらか一方。雇う→鉱夫置き場をタップ／買う→カードを選んで「購入する」'};
  return null;}
 function renderTut(){const el=$('#tut');const st=tutStep();if(!st){el.className='';el.innerHTML='';TUT.cur=null;return;}
  if(TUT.cur!==st.k){TUT.cur=st.k;el.innerHTML=`<div class="tb">${st.text}<button class="btn sm ghost" data-act="tutoff">閉じる</button></div><div class="hand" aria-hidden="true"></div>`;}el.className='show';}

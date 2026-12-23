@@ -33,7 +33,7 @@ async def main():
         await pg.evaluate("()=>{const G=window.T.G,p=G.players[G.cur];p.gems=[3,2,2,1,1];window.T.render();}")
         await pg.click('[data-act=tab][data-v=pl]');await pg.wait_for_timeout(800);await pg.screenshot(path=f'jw_{TAG}_status.png')
         await pg.click('[data-act=tab][data-v=act]');await pg.click('[data-act=skipmine]')
-        await waitfor(pg,"()=>window.T.G.ui.mode==='sell'",60);await pg.click('[data-act=sellok]');await pg.wait_for_timeout(400);await pg.click('[data-act=endturn]')
+        await waitfor(pg,"()=>window.T.G.ui.mode==='shop'",60);await pg.wait_for_timeout(400);await pg.click('[data-act=endturn]')
         ok=False
         for i in range(200):
             await pg.wait_for_timeout(300)

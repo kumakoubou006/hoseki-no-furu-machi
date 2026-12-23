@@ -4,13 +4,21 @@ const S3={ok:false,ds:[],anims:[],fxSeen:0,texCache:{},zoom:1,pan:[0,0],hudH:0,s
 let LO=null;
 const TEX=c=>{const k=c.__k||(c.__k=Math.random());if(!S3.texCache[k]){const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;t.anisotropy=8;S3.texCache[k]=t;}return S3.texCache[k];};
 function texArt(kind,a,b){return TEX(artC(kind,a,b));}
+// 鉱夫置き場の並び（プレイヤーごとに1列）
+const poolRowZ=(L,r)=>L.shopZ-0.78+(L.n>1?r*1.5/(L.n-1):0.75),poolColX=(L,j)=>{const pw=L.poolR-L.poolL,st=Math.min(0.5,(pw-0.5)/PIECE_MAX);return (L.poolL+L.poolR)/2+(j-(PIECE_MAX-1)/2)*st;};
+// 手元マットのお宝の枠
+const TRM={z:1.25,st:mw=>Math.min(0.86,(mw-1.55)/3),cw:mw=>Math.min(0.66,TRM.st(mw)-0.1),ch:mw=>TRM.cw(mw)*1.39,x:(mw,k)=>-mw/2+1.05+TRM.st(mw)/2+k*TRM.st(mw)};
 function makeLayout(n,wide){const W=Math.max(n*COLW+1.2,14);const L={n,W,wide:false,z0:-5.5,zEnd:18.3,trZ:16.62,colX:i=>(i-(n-1)/2)*COLW,gemZ:-3.65,tileZ:-0.3,gndZ:3.0,diceZ:6.75,row2Z:9.75,shopZ:12.95,
- diceX:t=>-W/2+1.55+t*2.3,dieP:t=>[-W/2+1.55+t*2.3-0.45,6.65],matZ:-7.45,matD:3.0,zTop:-9.05,eventX:W/2-1.6,slotX:k=>-W/2+1.4+k*2.1,
+ diceX:t=>-W/2+1.55+t*2.3,dieP:t=>[-W/2+1.55+t*2.3-0.45,6.65],matZ:-7.95,matD:4.0,zTop:-10.05,eventX:W/2-1.6,slotX:k=>-W/2+1.4+k*2.1,
  deckP:k=>k===2?[-W/2+1.4,12.95]:[W/2-1.4-(1-k)*2.1,9.75],shopX:i=>-W/2+4.2+i*2.6,exL:-W/2+5.6+1.15,exR:W/2-3.5-1.15,exZ:9.75,poolL:-W/2+4.2+2*2.6+1.25,poolR:W/2-0.35,trX:i=>-W/2+4.2+i*2.6,trDeckX:-W/2+1.4,diaX:Math.min(-W/2+1.55+4*2.3,W/2-1.6-2.0),stockX:t=>t===DIA?Math.min(-W/2+1.55+4*2.3,W/2-1.6-2.0):-W/2+1.55+t*2.3+0.5};
- L.xMin=-W/2;L.xMax=W/2;L.sideMin=-W/2;L.sideMax=W/2;
+ L.xMin=-W/2;L.xMax=W/2;L.sideMin=-W/2;L.sideMax=W/2;L.matX0=-W/2;L.matW=W;
  if(wide){ // 横長：道具売り場とお宝の間を盤面の右へ
-  const SX=W+0.8;L.wide=true;L.zEnd=11.7;L.shopZ=0.9;L.trZ=6.1;L.xMax=W/2+SX;L.sideMin=W/2+0.4;L.sideMax=L.xMax;
+  const SX=W+0.8;L.wide=true;L.zEnd=11.7;L.xMax=W/2+SX;L.sideMin=W/2+0.4;L.sideMax=L.xMax;
   L.shopX=i=>-W/2+4.2+i*2.6+SX;L.trX=i=>-W/2+4.2+i*2.6+SX;L.trDeckX=-W/2+1.4+SX;L.poolL+=SX;L.poolR+=SX;
+  // 右の列を上から「手元マット → 道具売り場 → お宝の間」で埋める（空白を残さない）
+  L.matX0=L.sideMin+0.3;L.matW=L.sideMax-0.3-L.matX0;L.matZ=L.z0+0.45+L.matD/2;L.zTop=L.z0;
+  const s0=L.matZ+L.matD/2+0.35,s2=L.zEnd-0.25,s1=(s0+s2)/2;L.shopTop=s0;L.shopEnd=s1;L.trTop=s1;L.trEnd=s2;
+  L.shopZ=(s0+0.75+s1-0.6)/2;L.trZ=(s1+0.75+s2-0.95)/2;
   const dp=L.deckP;L.deckP=k=>k===2?[-W/2+1.4+SX,L.shopZ]:dp(k);}
  return L;}
 
@@ -43,7 +51,7 @@ function boardArt(L){
  const W=L.W,WT=L.xMax-L.xMin,D=L.zEnd-L.z0,P=Math.floor(Math.min(140,2048/Math.max(WT,D)));
  const [c,x]=cv(Math.round(WT*P),Math.round(D*P));const U=v=>(v-L.xMin)*P,V=z=>(z-L.z0)*P,R=rng(91);
  const yC=V(-2.25),yS=V(1.5),yM=V(4.6),w=c.width,h=c.height,mw=Math.round(W*P);
- const sx0=L.wide?U(L.sideMin)+P*0.15:P*0.3,saw=L.wide?w-P*0.3-sx0:w-P*0.6,shopBot=L.wide?V(L.trZ-CARD_H/2-0.62)-P*0.35:h-P*0.3,trBot=L.wide?V(L.trZ+CARD_H/2+0.7):h-P*0.3;
+ const sx0=L.wide?U(L.sideMin)+P*0.15:P*0.3,saw=L.wide?w-P*0.3-sx0:w-P*0.6,shopBot=L.wide?V(L.shopEnd)-P*0.18:h-P*0.3,trBot=L.wide?V(L.trEnd):h-P*0.3;
  // 天井
  let g=x.createLinearGradient(0,0,0,yC);g.addColorStop(0,'#1b1233');g.addColorStop(1,'#3a2a5e');x.fillStyle=g;x.fillRect(0,0,mw,yC);
  for(let i=0;i<90;i++){x.fillStyle=`rgba(0,0,0,${0.1+R()*0.15})`;x.beginPath();x.arc(R()*mw,R()*yC,8+R()*40,0,7);x.fill();}
@@ -66,6 +74,8 @@ function boardArt(L){
  for(let i=0;i<60;i++){x.strokeStyle=`rgba(0,0,0,${0.08+R()*0.1})`;x.lineWidth=1+R()*2;x.beginPath();const yy2=yM+R()*(h-yM);x.moveTo(0,yy2);x.bezierCurveTo(mw*0.3,yy2+(R()-.5)*20,mw*0.6,yy2+(R()-.5)*20,mw,yy2);x.stroke();}
  x.fillStyle='#d9ad55';x.fillRect(0,yM-P*0.04,mw,P*0.08);
  const label=(t,cx,cy,sz,col='#f3e2c0',font=FB,weight='bold')=>{x.font=`${font===FT?'900':weight} ${sz*P}px ${font}`;x.textAlign='center';x.textBaseline='middle';x.fillStyle='rgba(0,0,0,.55)';x.fillText(t,cx+2,cy+2);x.fillStyle=col;x.fillText(t,cx,cy);};
+ const crest=(cx,cz,r,col)=>{x.save();x.translate(U(cx),V(cz));x.strokeStyle=col;x.lineWidth=P*0.035;x.beginPath();for(let k=0;k<6;k++){const a=Math.PI/3*k-Math.PI/2;x.lineTo(Math.cos(a)*r*P,Math.sin(a)*r*P);}x.closePath();x.stroke();x.beginPath();x.moveTo(0,-r*P);x.lineTo(0,r*P);x.moveTo(-r*P*0.87,-r*P*0.5);x.lineTo(r*P*0.87,r*P*0.5);x.moveTo(r*P*0.87,-r*P*0.5);x.lineTo(-r*P*0.87,r*P*0.5);x.globalAlpha=0.5;x.stroke();x.restore();};
+ const note=(cx,cz,lines,col,sz=0.14)=>lines.forEach((t,k)=>label(t,U(cx),V(cz+(k-(lines.length-1)/2)*sz*1.45),sz,col,FB,'bold'));
  const slot=(cx,cz,sw,sh,col='rgba(255,226,160,.75)',fill='rgba(0,0,0,.28)')=>{x.save();rr(x,U(cx)-sw*P/2,V(cz)-sh*P/2,sw*P,sh*P,P*0.12);x.fillStyle=fill;x.fill();x.setLineDash([P*0.12,P*0.08]);x.lineWidth=P*0.035;x.strokeStyle=col;x.stroke();x.restore();};
  // 帯の見出し（左端）
  x.save();x.translate(P*0.32,0);x.rotate(-Math.PI/2);
@@ -84,33 +94,35 @@ function boardArt(L){
   x.fillStyle='rgba(255,255,255,.06)';rr(x,U(cx+0.08)-0,V(L.diceZ-0.75),0.84*P,1.3*P,P*0.1);x.fill();label('置き場',U(cx+0.5),V(L.diceZ-0.88),0.13,'rgba(255,240,210,.7)');label(GEMS[t].n,U(cx),V(L.diceZ+0.8),0.2,GEMS[t].lt);}
  {const cx=L.diaX;x.save();rr(x,U(cx)-0.85*P,V(L.diceZ)-1.0*P,1.7*P,2.0*P,P*0.2);x.fillStyle='rgba(0,0,0,.35)';x.fill();x.lineWidth=P*0.04;x.strokeStyle=GEMS[DIA].lt;x.setLineDash([P*0.08,P*0.05]);x.stroke();x.restore();
   label('ダイヤ',U(cx),V(L.diceZ-0.82),0.2,'#ffffff');label('ワイルド・売れない',U(cx),V(L.diceZ+0.62),0.13,'#e6f2ff');label('重さ＝最高値',U(cx),V(L.diceZ+0.85),0.13,'rgba(230,242,255,.8)');}
- slot(L.eventX,L.diceZ,CARD_W+0.2,CARD_H+0.2,'rgba(255,204,102,.85)');label('イベント',U(L.eventX),V(L.diceZ-CARD_H/2-0.25),0.2,'#ffd98a');
- for(let k=0;k<3;k++){slot(L.slotX(k),L.row2Z,CARD_W+0.2,CARD_H+0.2,'rgba(184,168,255,.85)','rgba(30,20,60,.35)');label(`恒常効果 ${k+1}`,U(L.slotX(k)),V(L.row2Z-CARD_H/2-0.25),0.18,'#cfc4ff');}
+ slot(L.eventX,L.diceZ,CARD_W+0.2,CARD_H+0.2,'rgba(255,204,102,.85)','rgba(60,35,5,.45)');crest(L.eventX,L.diceZ-0.45,0.42,'rgba(255,204,102,.45)');note(L.eventX,L.diceZ+0.45,['ラウンドの','はじめにめくる'],'rgba(255,220,150,.75)');label('イベント',U(L.eventX),V(L.diceZ-CARD_H/2-0.25),0.2,'#ffd98a');
+ for(let k=0;k<3;k++){slot(L.slotX(k),L.row2Z,CARD_W+0.2,CARD_H+0.2,'rgba(184,168,255,.85)','rgba(30,20,60,.55)');crest(L.slotX(k),L.row2Z-0.45,0.4,'rgba(184,168,255,.45)');note(L.slotX(k),L.row2Z+0.45,k===1?['イベントの','長く続く効果','がここに残る']:['空き'],'rgba(207,196,255,.7)');label(`恒常効果 ${k+1}`,U(L.slotX(k)),V(L.row2Z-CARD_H/2-0.25),0.18,'#cfc4ff');}
  ['宝石山札','地盤山札','道具山札'].forEach((t,k)=>{const [dx,dz]=L.deckP(k);slot(dx,dz,CARD_W+0.2,CARD_H+0.2,'rgba(255,226,160,.6)');label(t,U(dx),V(dz-CARD_H/2-0.25),0.18);});
  // 換金所
  {const ex0=L.exL,ex1=L.exR,ew=ex1-ex0;x.save();rr(x,U(ex0),V(L.exZ-1.25),ew*P,2.5*P,P*0.18);const eg=x.createLinearGradient(0,V(L.exZ-1.25),0,V(L.exZ+1.25));eg.addColorStop(0,'#4a3512');eg.addColorStop(1,'#2a1d08');x.fillStyle=eg;x.fill();x.lineWidth=P*0.05;x.strokeStyle='#f4c65c';x.stroke();
   x.setLineDash([P*0.08,P*0.06]);x.lineWidth=P*0.02;x.strokeStyle='rgba(244,198,92,.45)';x.beginPath();x.moveTo(U(ex0+ew/2),V(L.exZ-1.0));x.lineTo(U(ex0+ew/2),V(L.exZ+1.0));x.moveTo(U(ex0+0.15),V(L.exZ+0.05));x.lineTo(U(ex1-0.15),V(L.exZ+0.05));x.stroke();x.restore();
-  label('換金所',U(ex0+ew/2),V(L.exZ-1.48),0.22,'#ffe7b0',FT,'');label('宝石を置いて「確定」',U(ex0+ew/2),V(L.exZ+1.45),0.15,'#f3e2c0');}
+  for(let t=0;t<4;t++){const cx=(ex0+ex1)/2+(t%2?1:-1)*ew/4,cz=L.exZ+(t<2?-0.55:0.6);x.save();x.globalAlpha=0.22;x.fillStyle=GEMS[t].c;x.beginPath();x.moveTo(U(cx),V(cz-0.32));x.lineTo(U(cx+0.3),V(cz));x.lineTo(U(cx),V(cz+0.32));x.lineTo(U(cx-0.3),V(cz));x.closePath();x.fill();x.restore();label(GEMS[t].n,U(cx+ew/4-0.42),V(cz+0.36),0.12,GEMS[t].lt);}
+  label('換金所',U(ex0+ew/2),V(L.exZ-1.48),0.22,'#ffe7b0',FT,'');label('宝石を置いて「換金する」',U(ex0+ew/2),V(L.exZ+1.45),0.15,'#f3e2c0');}
  if(L.wide){const sg=x.createLinearGradient(0,0,0,h);sg.addColorStop(0,'#2c1d10');sg.addColorStop(1,'#1a1009');x.fillStyle=sg;x.fillRect(mw,0,w-mw,h);
   for(let i=0;i<50;i++){x.strokeStyle=`rgba(0,0,0,${0.08+R()*0.1})`;x.lineWidth=1+R()*2;x.beginPath();const yy2=R()*h;x.moveTo(mw,yy2);x.bezierCurveTo(mw+(w-mw)*0.3,yy2+(R()-.5)*20,mw+(w-mw)*0.6,yy2+(R()-.5)*20,w,yy2);x.stroke();}
   x.fillStyle='#d9ad55';x.fillRect(mw+P*0.15,0,P*0.08,h);}
  // 道具売り場
- const sy=V(L.shopZ-CARD_H/2-0.62);x.fillStyle='rgba(120,70,20,.35)';x.fillRect(sx0,sy,saw,shopBot-sy);
+ const sy=L.wide?V(L.shopTop):V(L.shopZ-CARD_H/2-0.62);x.fillStyle='rgba(120,70,20,.35)';x.fillRect(sx0,sy,saw,shopBot-sy);
  x.save();x.fillStyle='#7a2b2b';x.beginPath();const aw=saw;for(let k=0;k<=12;k++){const ax=sx0+aw*k/12;x.lineTo(ax,sy);x.lineTo(ax+aw/24,sy+P*0.22);}x.lineTo(sx0+aw,sy);x.closePath();x.fill();
  for(let k=0;k<12;k+=2){x.fillStyle='#f0e2c0';x.fillRect(sx0+aw*k/12,sy-P*0.08,aw/12,P*0.08);}x.restore();
- label('道具売り場',U(L.shopX(1)),V(L.shopZ-CARD_H/2-0.38),0.26,'#ffe7b0',FT,'');
+ label('道具売り場',U(L.shopX(1)),L.wide?V(L.shopTop+0.42):V(L.shopZ-CARD_H/2-0.38),0.26,'#ffe7b0',FT,'');
  for(let i=0;i<3;i++){slot(L.shopX(i),L.shopZ,CARD_W+0.2,CARD_H+0.2,'rgba(255,214,120,.9)','rgba(40,20,5,.4)');}
  label('タップで選択・長押しで効果',U(L.shopX(1)),V(L.shopZ+CARD_H/2+0.3),0.16,'#f3e2c0');
  {const p0=L.poolL,p1=L.poolR,pw=p1-p0;x.save();rr(x,U(p0),V(L.shopZ-1.2),pw*P,2.4*P,P*0.2);x.fillStyle='rgba(30,22,50,.55)';x.fill();x.lineWidth=P*0.04;x.strokeStyle='#b8a8ff';x.setLineDash([P*0.1,P*0.07]);x.stroke();x.restore();
+  {const n=L.n,rows=PIECE_MAX;for(let r=0;r<n;r++){const z=poolRowZ(L,r);for(let j=0;j<rows;j++){const xx=poolColX(L,j);x.save();x.fillStyle='rgba(184,168,255,.16)';x.beginPath();x.arc(U(xx),V(z),P*0.16,0,Math.PI*2);x.fill();x.restore();}}}
   label('鉱夫置き場',U(p0+pw/2),V(L.shopZ-1.42),0.2,'#d8ceff',FT,'');label('タップで雇用',U(p0+pw/2),V(L.shopZ+1.42),0.15,'#cfc4ff');}
  // お宝の間
- {const ty=V(L.trZ-CARD_H/2-0.62);x.save();const vg=x.createLinearGradient(0,ty,0,trBot);vg.addColorStop(0,'#5a1630');vg.addColorStop(1,'#2a0816');x.fillStyle=vg;x.fillRect(sx0,ty,saw,trBot-ty);
+ {const ty=L.wide?V(L.trTop):V(L.trZ-CARD_H/2-0.62);x.save();const vg=x.createLinearGradient(0,ty,0,trBot);vg.addColorStop(0,'#5a1630');vg.addColorStop(1,'#2a0816');x.fillStyle=vg;x.fillRect(sx0,ty,saw,trBot-ty);
   x.beginPath();x.rect(sx0,ty,saw,trBot-ty);x.clip();x.strokeStyle='rgba(244,198,92,.10)';x.lineWidth=P*0.02;for(let k=sx0-h;k<w;k+=P*0.35){x.beginPath();x.moveTo(k,ty);x.lineTo(k+(h-ty),h);x.stroke();}x.restore();x.save();
   x.fillStyle='#f4c65c';x.fillRect(sx0,ty-P*0.04,saw,P*0.08);x.restore();
-  label('お宝の間',U(L.trX(1)),V(L.trZ-CARD_H/2-0.38),0.26,'#ffe7b0',FT,'');
+  label('お宝の間',U(L.trX(1)),L.wide?V(L.trTop+0.42):V(L.trZ-CARD_H/2-0.38),0.26,'#ffe7b0',FT,'');
   slot(L.trDeckX,L.trZ,CARD_W+0.2,CARD_H+0.2,'rgba(244,198,92,.7)','rgba(40,5,20,.45)');label('お宝山札',U(L.trDeckX),V(L.trZ-CARD_H/2-0.25),0.18,'#ffd9e4');
   for(let i=0;i<TR_SHOW;i++)slot(L.trX(i),L.trZ,CARD_W+0.2,CARD_H+0.2,'rgba(255,214,120,.9)','rgba(40,5,20,.45)');
-  label('右上の宝石を換金フェイズに納品',U(L.trX(1)),V(L.trZ+CARD_H/2+0.3),0.16,'#ffe0ea');
+  label('カード右上の宝石を納品して獲得',U(L.trX(1)),V(L.trZ+CARD_H/2+0.3),0.16,'#ffe0ea');
   const ix=(L.poolL+L.poolR)/2;x.save();rr(x,U(L.poolL),V(L.trZ-1.2),(L.poolR-L.poolL)*P,2.4*P,P*0.2);x.fillStyle='rgba(20,4,12,.55)';x.fill();x.lineWidth=P*0.04;x.strokeStyle='#f4c65c';x.stroke();x.restore();
   label('名誉探窟家',U(ix),V(L.trZ-0.8),0.24,'#ffe7b0',FT,'');label(`お宝を${TREASURE_WIN}つで勝利`,U(ix),V(L.trZ-0.3),0.2,'#fff3d6',FB,'bold');
   label('入手：納品 ／ 宝箱の',U(ix),V(L.trZ+0.25),0.15,'#ffd9e4',FB,'normal');label('宝石カードを採掘',U(ix),V(L.trZ+0.55),0.15,'#ffd9e4',FB,'normal');
@@ -196,16 +208,21 @@ function buildEnv(){
  // 宝石置き場
  S3.stock=GEMS.map((_,t)=>{const g=new THREE.Group();g.position.set(L.stockX(t),0,L.diceZ+(t===DIA?0.2:-0.15));S3.root.add(g);return g;});S3.stockSig=[];
  // プレイヤーの手元
- const np=G.players.length,gap=0.35,mw=(L.W-gap*(np-1))/np;
- S3.mats=G.order.map((pid,k)=>{const p=G.players[pid],mx=-L.W/2+mw/2+k*(mw+gap);const g=new THREE.Group();g.position.set(mx,0,L.matZ);S3.root.add(g);
+ const np=G.players.length,gap=0.35,mw=(L.matW-gap*(np-1))/np;
+ S3.mats=G.order.map((pid,k)=>{const p=G.players[pid],mx=L.matX0+mw/2+k*(mw+gap);const g=new THREE.Group();g.position.set(mx,L.wide?0.3:0,L.matZ);S3.root.add(g);
   const [mc,mxx]=cv(Math.round(mw*90),Math.round(L.matD*90));const W2=mc.width,H2=mc.height;const gg=mxx.createLinearGradient(0,0,0,H2);gg.addColorStop(0,'#2a2040');gg.addColorStop(1,'#1a1428');mxx.fillStyle=gg;mxx.fillRect(0,0,W2,H2);
   mxx.lineWidth=10;mxx.strokeStyle=p.color;mxx.strokeRect(5,5,W2-10,H2-10);mxx.fillStyle=p.color;mxx.fillRect(0,0,W2,34);mxx.font=`900 26px ${FT}`;mxx.textAlign='left';mxx.textBaseline='middle';mxx.fillStyle='#160d20';mxx.fillText(p.name+(p.cpu?'（CPU）':''),14,18);
-  mxx.font=`bold 15px ${FB}`;mxx.fillStyle='rgba(255,255,255,.4)';mxx.textAlign='center';[['宝石',0.32],['金貨・鉱夫・道具',0.78]].forEach(([t,yy])=>{});
+  // お宝の枠（3つで名誉探窟家）
+  {const MU=x=>(x+mw/2)*90,MV=z=>(z+L.matD/2)*90,tz=TRM.z,lx=-mw/2+0.35;
+   mxx.fillStyle='rgba(255,210,120,.08)';mxx.fillRect(MU(lx-0.15),MV(tz-0.58),MU(mw/2-0.2)-MU(lx-0.15),MV(tz+0.58)-MV(tz-0.58));
+   mxx.textAlign='center';mxx.fillStyle='#ffe2a0';mxx.font=`900 22px ${FT}`;mxx.fillText('お宝',MU(lx+0.38),MV(tz-0.12));mxx.font=`bold 13px ${FB}`;mxx.fillStyle='rgba(255,236,190,.75)';mxx.fillText(`${TREASURE_WIN}つで勝利`,MU(lx+0.38),MV(tz+0.2));
+   for(let k=0;k<TREASURE_WIN;k++){const cx=TRM.x(mw,k),TW=TRM.cw(mw),TH=TRM.ch(mw);mxx.setLineDash([7,5]);mxx.lineWidth=3;mxx.strokeStyle='rgba(255,210,120,.75)';const x0=MU(cx-TW/2-0.04),y0=MV(tz-TH/2-0.04),ww=(TW+0.08)*90,hh=(TH+0.08)*90;mxx.fillStyle='rgba(20,10,0,.45)';mxx.fillRect(x0,y0,ww,hh);mxx.strokeRect(x0,y0,ww,hh);mxx.setLineDash([]);
+    mxx.fillStyle='rgba(255,210,120,.35)';mxx.font=`900 30px ${FT}`;mxx.fillText(String(k+1),MU(cx),MV(tz)+2);}}
   const mt=new THREE.CanvasTexture(mc);mt.encoding=THREE.sRGBEncoding;
   const base=new THREE.Mesh(new THREE.BoxGeometry(mw,0.08,L.matD),[mat(0x140e20),mat(0x140e20),new THREE.MeshStandardMaterial({map:mt,roughness:0.9,emissive:0xffffff,emissiveMap:mt,emissiveIntensity:0.2}),mat(0x140e20),mat(0x140e20),mat(0x140e20)]);base.position.y=-0.25;base.receiveShadow=true;g.add(base);
   const ring=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(mw+0.15,0.02,L.matD+0.15)),new THREE.LineBasicMaterial({color:new THREE.Color(p.color)}));ring.position.y=-0.2;g.add(ring);
   const cont=new THREE.Group();cont.position.y=-0.21;g.add(cont);hitBox(mw,L.matD,mx,L.matZ,{kind:'mat',pid});
-  const left=-mw/2+0.35,step=Math.min(0.7,(mw-0.5)/NG),piles=[0,1,2,3,4].map(t=>{const px=left+0.25+t*step;const r=new THREE.Mesh(new THREE.RingGeometry(0.26,0.36,28),new THREE.MeshBasicMaterial({color:0x6ff0ff,transparent:true,opacity:0.9,side:THREE.DoubleSide}));r.rotation.x=-Math.PI/2;r.position.set(px,-0.19,-0.45);r.visible=false;g.add(r);hitBox(step*0.95,1.1,mx+px,L.matZ-0.45,{kind:'pile',pid,t},0.9);return {r,px};});
+  const left=-mw/2+0.35,step=Math.min(0.7,(mw-0.5)/NG),piles=[0,1,2,3,4].map(t=>{const px=left+0.25+t*step;const r=new THREE.Mesh(new THREE.RingGeometry(0.26,0.36,28),new THREE.MeshBasicMaterial({color:0x6ff0ff,transparent:true,opacity:0.9,side:THREE.DoubleSide}));r.rotation.x=-Math.PI/2;r.position.set(px,-0.19,-0.95);r.visible=false;g.add(r);hitBox(step*0.95,1.1,mx+px,L.matZ-0.95,{kind:'pile',pid,t},0.9);return {r,px};});
   return {pid,g,cont,ring,mw,sig:'',piles};});
  S3.pool=new THREE.Group();S3.pool.position.set((L.poolL+L.poolR)/2,0,L.shopZ);S3.root.add(S3.pool);hitBox(L.poolR-L.poolL,2.4,(L.poolL+L.poolR)/2,L.shopZ,{kind:'pool'},0.9);S3.poolSig='';
  S3.poolRing=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(L.poolR-L.poolL+0.2,0.02,2.6)),new THREE.LineBasicMaterial({color:0xb8a8ff}));S3.poolRing.position.set((L.poolL+L.poolR)/2,0.04,L.shopZ);S3.poolRing.visible=false;S3.root.add(S3.poolRing);
@@ -219,11 +236,11 @@ function buildEnv(){
 // ---- カメラ ----
 function resize3D(){if(!S3.ok)return;const w=S3.st.clientWidth,h=S3.st.clientHeight;if(!w||!h)return;S3.r.setSize(w,h,false);S3.cam.aspect=w/h;frameCam();
  if(G&&LO&&LO.wide!==wantWide()){clearTimeout(S3.rbT);S3.rbT=setTimeout(()=>{if(G&&LO&&LO.wide!==wantWide()){S3.root.clear();S3.anims=[];S3.region=null;buildEnv();frameCam();if(typeof buildLabels==='function')buildLabels();render();}},450);}}
-const REG={all:L=>[L.zTop,L.zEnd,L.xMin,L.xMax],cols:L=>[L.z0+0.1,L.gndZ+CARD_H/2+0.55,-L.W/2+0.2,L.W/2-0.2],market:L=>[L.diceZ-1.5,L.row2Z+CARD_H/2+0.6,-L.W/2,L.W/2],shop:L=>[L.shopZ-CARD_H/2-0.75,L.shopZ+CARD_H/2+0.65,L.sideMin+0.2,L.sideMax-0.2],sell:L=>L.wide?[L.trZ-CARD_H/2-1.0,L.zEnd-0.1,-L.W/2+0.2,L.xMax-0.2]:[L.row2Z-CARD_H/2-0.7,L.zEnd-0.1,-L.W/2+0.2,L.W/2-0.2],mats:L=>[L.zTop-0.2,L.z0+0.2,-L.W/2,L.W/2]};
+const REG={all:L=>[L.zTop,L.zEnd,L.xMin,L.xMax],cols:L=>[L.z0+0.1,L.gndZ+CARD_H/2+0.55,-L.W/2+0.2,L.W/2-0.2],market:L=>[L.diceZ-1.5,L.row2Z+CARD_H/2+0.6,-L.W/2,L.W/2],shop:L=>[L.shopZ-CARD_H/2-0.75,L.shopZ+CARD_H/2+0.65,L.sideMin+0.2,L.sideMax-0.2],sell:L=>L.wide?[L.shopZ-CARD_H/2-0.75,L.zEnd-0.1,-L.W/2+0.2,L.xMax-0.2]:[L.row2Z-CARD_H/2-0.7,L.zEnd-0.1,-L.W/2+0.2,L.W/2-0.2],mats:L=>[L.matZ-L.matD/2-0.6,L.matZ+L.matD/2+0.2,L.matX0,L.matX0+L.matW]};
 function wantWide(){const st=S3.st||document.getElementById('stage');if(!st)return false;const w=st.clientWidth,h=st.clientHeight;return !!(w&&h&&w/h>=1.3);}
 function wantRegion(){if(!G||!S3.ok)return 'all';const w=S3.st.clientWidth,h=S3.st.clientHeight;S3.small=Math.min(w,h)<620||w<760;if(!S3.small||S3.userAll)return 'all';
  if(S3.roll)return 'market';if(G.stage)return 'cols';if(G.dealt!=null)return 'all';const c=G.cur!=null?G.players[G.cur]:null,u=G.ui;
- if(c&&mine(c)){if(u.mode==='mine')return u.notice?'mats':'cols';if(u.mode==='sell')return 'sell';if(u.mode==='shop')return 'shop';}
+ if(c&&mine(c)){if(u.mode==='mine')return u.notice?'mats':'cols';if(u.mode==='shop')return 'sell';}
  if(u.hl!=null)return 'cols';return 'all';}
 function frameCam(){if(!S3.ok||!LO)return;const L=LO,cam=S3.cam,w=S3.st.clientWidth,h=S3.st.clientHeight;if(!w||!h)return;
  const reg=S3.region||'all',RB=REG[reg](L);
@@ -316,7 +333,7 @@ function sync3D(){
  // 宝石置き場
  S3.stock.forEach((g,t)=>{const n=stock(t);if(S3.stockSig[t]===n)return;S3.stockSig[t]=n;g.clear();for(let k=0;k<n;k++){const m=new THREE.Mesh(gemGeo(t),gemMat(t));m.scale.setScalar(0.3);m.position.set((k%3-1)*0.27,0.12+Math.floor(k/12)*0.1,-0.5+Math.floor((k%12)/3)*0.3);m.rotation.y=k*1.3;g.add(m);}});
  // 換金所（確定前の宝石）
- {const c=G.cur!=null?G.players[G.cur]:null,u=G.ui,arr=(c&&mine(c)&&u.mode==='sell'&&u.sell)?u.sell:[0,0,0,0],sg=arr.join(',');
+ {const c=G.cur!=null?G.players[G.cur]:null,u=G.ui,arr=(c&&mine(c)&&u.mode==='shop'&&!u.sold&&u.sell)?u.sell:[0,0,0,0],sg=arr.join(',');
   if(sg!==S3.exSig){S3.exSig=sg;S3.exch.clear();arr.forEach((n,t)=>{if(t===DIA)return;const [ox,oz]=S3.exCell(t);for(let k=0;k<n;k++){const m=new THREE.Mesh(gemGeo(t),gemMat(t));m.scale.setScalar(0.34);m.position.set(ox+((k%3)-1)*0.3,0.14+Math.floor(k/6)*0.12,oz+(Math.floor((k%6)/3)-0.5)*0.32);m.rotation.y=k;m.castShadow=true;S3.exch.add(m);}});}}
  // 予告状：宝石の山の光
  {const c=G.cur!=null?G.players[G.cur]:null,u=G.ui,on=c&&mine(c)&&u.mode==='mine'&&u.notice&&u.steal;
@@ -324,7 +341,7 @@ function sync3D(){
  // 手元
  S3.mats.forEach(M=>{const p=G.players[M.pid],onB=G.stage&&G.stage.pid===M.pid?G.stage.pieces:0,vaults=p.tools.filter(c=>c.key==='vault').length;
   const sig=[p.gold,p.gems.join(','),p.pieces,onB,p.tools.length,vaults,p.treasures.map(c=>c.key).join('.')].join('|');M.ring.visible=G.cur===M.pid||(S3.dropHL&&S3.dropHL.kind==='mat'&&S3.dropHL.pid===M.pid);if(sig===M.sig)return;M.sig=sig;const C=M.cont;C.clear();
-  const w=M.mw,left=-w/2+0.35,zr1=-0.45,zr2=0.75;
+  const w=M.mw,left=-w/2+0.35,zr1=-0.95,zr2=0.22;
   // 宝石（種類ごとの山）
   p.gems.forEach((n,t)=>{const cx=left+0.25+t*(Math.min(0.7,(w-0.5)/NG));for(let k=0;k<n;k++){const m=new THREE.Mesh(gemGeo(t),gemMat(t));m.scale.setScalar(0.27);m.position.set(cx+((k%2)-0.5)*0.22,0.1+Math.floor(k/6)*0.1,zr1-0.25+Math.floor((k%6)/2)*0.24);m.rotation.y=k;m.castShadow=true;C.add(m);}});
   // 金貨
@@ -334,20 +351,20 @@ function sync3D(){
   for(let k=0;k<p.pieces;k++){const m=new THREE.Mesh(meepleGeo(),pieceMat(p.color));m.scale.setScalar(0.55);m.position.set(mx0+k*0.27,0.02,zr2);C.add(m);}
   // 道具（伏せたカード。金庫は表向き）
   const tx=w/2-0.5;p.tools.forEach((c,k)=>{const m=new THREE.Mesh(GEO.mini||(GEO.mini=new THREE.BoxGeometry(0.62,0.015,0.87)),[mat(0xe8dcc0),mat(0xe8dcc0),new THREE.MeshStandardMaterial({map:c.key==='vault'?texArt('tool','vault'):texArt('tbk','x'),emissive:0xffffff,emissiveMap:c.key==='vault'?texArt('tool','vault'):texArt('tbk','x'),emissiveIntensity:0.3}),mat(0xe8dcc0),mat(0xe8dcc0),mat(0xe8dcc0)]);
-   m.position.set(tx-k*0.18,0.02+k*0.016,0.15+k*0.05);m.rotation.y=0.12*(k-1);C.add(m);});
+   m.position.set(tx-k*0.18,0.02+k*0.016,-0.4+k*0.05);m.rotation.y=0.12*(k-1);C.add(m);});
   // お宝（表向き）
-  p.treasures.forEach((c,k)=>{const tx2=texArt('trf',c.key);const m=new THREE.Mesh(GEO.trm||(GEO.trm=new THREE.BoxGeometry(0.5,0.015,0.7)),[mat(0xe8dcc0),mat(0xe8dcc0),new THREE.MeshStandardMaterial({map:tx2,emissive:0xffffff,emissiveMap:tx2,emissiveIntensity:0.35}),mat(0xe8dcc0),mat(0xe8dcc0),mat(0xe8dcc0)]);m.position.set(w/2-0.4-k*0.3,0.05+k*0.016,1.0);m.rotation.y=-0.06*k;C.add(m);});
+  p.treasures.forEach((c,k)=>{const tx2=texArt('trf',c.key);const m=new THREE.Mesh((M.trg||(M.trg=new THREE.BoxGeometry(TRM.cw(w),0.015,TRM.ch(w)))),[mat(0xe8dcc0),mat(0xe8dcc0),new THREE.MeshStandardMaterial({map:tx2,emissive:0xffffff,emissiveMap:tx2,emissiveIntensity:0.35}),mat(0xe8dcc0),mat(0xe8dcc0),mat(0xe8dcc0)]);m.position.set(k<TREASURE_WIN?TRM.x(w,k):TRM.x(w,TREASURE_WIN-1)-0.12*(k-TREASURE_WIN+1),0.05+k*0.016,TRM.z);C.add(m);});
  });
  // 鉱夫置き場（未雇用のコマ）
  {const arr=G.players.map(p=>PIECE_MAX-p.pieces-(G.stage&&G.stage.pid===p.id?G.stage.pieces:0)),sg=arr.join(',');if(sg!==S3.poolSig){S3.poolSig=sg;S3.pool.clear();let k=0;const pw=L.poolR-L.poolL,cols=Math.max(3,Math.floor(pw/0.42));
-  arr.forEach((n,pi)=>{for(let j=0;j<n;j++,k++){const m=new THREE.Mesh(meepleGeo(),pieceMat(G.players[pi].color));m.scale.setScalar(0.6);m.position.set(-pw/2+0.35+(k%cols)*0.42,0.02,-0.7+Math.floor(k/cols)*0.62);m.castShadow=true;S3.pool.add(m);}});}
+  G.order.forEach((pi,r)=>{const n=arr[pi];for(let j=0;j<n;j++,k++){const m=new THREE.Mesh(meepleGeo(),pieceMat(G.players[pi].color));m.scale.setScalar(0.6);m.position.set(poolColX(L,PIECE_MAX-n+j)-(L.poolL+L.poolR)/2,0.02,poolRowZ(L,r)-L.shopZ);m.castShadow=true;S3.pool.add(m);}});}
   const c=G.cur!=null?G.players[G.cur]:null;S3.poolRing.visible=!!(c&&mine(c)&&G.ui.mode==='shop'&&!G.ui.hired&&!G.ui.hireDone&&!G.ui.bought&&c.pieces<PIECE_MAX);}
  // 道具売り場
  S3.shop.forEach((sl,i)=>{const c=G.shop[i];if(!sl.coins){sl.coins=new THREE.Group();S3.root.add(sl.coins);}sl.coins.position.set(L.shopX(i)-0.55,0,L.shopZ-0.75);{const n=c?shopDisc(i):0;if(sl.cn!==n){sl.cn=n;sl.coins.clear();for(let k=0;k<n;k++){const m=new THREE.Mesh(GEO.coin||(GEO.coin=new THREE.CylinderGeometry(0.15,0.15,0.045,18)),GMAT.coin||(GMAT.coin=mat(0xe3ae43,{metalness:0.7,roughness:0.3})));m.scale.setScalar(1.25);m.position.set(0,0.1+k*0.06,0);m.castShadow=true;sl.coins.add(m);}if(n)sfx('coin');}sl.coins.position.y=(G.ui.mode==='shop'&&G.ui.shopSel===i)?0.32:0;}
  sl.h.visible=!!c;sl.h.position.y=(G.ui.mode==='shop'&&G.ui.shopSel===i)?0.35:0.03;if(c){setFace(sl.c,4,texArt('tool',c.key));if(sl.id!==c.id){const pv=S3.shopPrev&&S3.shopPrev[c.id];sl.id=c.id;sl.A={t:0,from:pv!=null&&pv!==i?[L.shopX(pv),L.shopZ]:L.deckP(2)};}}else sl.id=null;});
  S3.shopPrev={};G.shop.forEach((c,i)=>{if(c)S3.shopPrev[c.id]=i;});
- S3.trShow.forEach((sl,i)=>{const c=G.trShow[i];sl.h.visible=!!c;const hot=c&&cur&&mine(cur)&&G.ui.mode==='sell'&&canDeliver(cur,c)&&!G.ui.delivered;sl.h.position.y=hot?0.22:0.03;if(c){setFace(sl.c,4,texArt('trf',c.key));if(sl.id!==c.id){sl.id=c.id;sl.A={t:0,from:[L.trDeckX,L.trZ]};}}else sl.id=null;sl.hot=hot;});
- {const D=S3.trDeck,hgt=Math.max(0.03,Math.min(0.5,G.trDeck.length*0.03));D.body.scale.y=hgt;D.body.position.y=hgt/2;D.top.position.y=hgt+0.002;D.g.visible=G.trDeck.length>0;S3.trRing.visible=!!(cur&&mine(cur)&&G.ui.mode==='sell'&&!G.ui.delivered&&G.trShow.some(c=>canDeliver(cur,c)));}
+ S3.trShow.forEach((sl,i)=>{const c=G.trShow[i];sl.h.visible=!!c;const hot=c&&cur&&mine(cur)&&G.ui.mode==='shop'&&canDeliver(cur,c)&&!G.ui.delivered;sl.h.position.y=hot?0.22:0.03;if(c){setFace(sl.c,4,texArt('trf',c.key));if(sl.id!==c.id){sl.id=c.id;sl.A={t:0,from:[L.trDeckX,L.trZ]};}}else sl.id=null;sl.hot=hot;});
+ {const D=S3.trDeck,hgt=Math.max(0.03,Math.min(0.5,G.trDeck.length*0.03));D.body.scale.y=hgt;D.body.position.y=hgt/2;D.top.position.y=hgt+0.002;D.g.visible=G.trDeck.length>0;S3.trRing.visible=!!(cur&&mine(cur)&&G.ui.mode==='shop'&&!G.ui.delivered&&G.trShow.some(c=>canDeliver(cur,c)));}
  {const p=G.cur!=null?G.players[G.cur]:null;S3.shopRing.visible=!!(p&&mine(p)&&G.ui.mode==='shop');}
  // 山札
  [[G.gemDeck,G.gemDeck[0]?texArt('gb',G.gemDeck[0].type):null],[G.groundDeck,G.groundDeck[0]?texArt('grb',G.groundDeck[0].h):null],[G.toolDeck,texArt('tbk','x')]].forEach(([dk,tex],k)=>{const D=S3.decks[k],hgt=Math.max(0.03,Math.min(0.9,dk.length*0.02));D.body.scale.y=hgt;D.body.position.y=hgt/2;D.top.position.y=hgt+0.002;D.g.visible=dk.length>0;if(tex&&D.top.material.map!==tex){D.top.material.map=tex;D.top.material.emissiveMap=tex;D.top.material.needsUpdate=true;}});
@@ -429,11 +446,14 @@ function placeLabels(){if(!S3.ok||!LO)return;const L=document.getElementById('la
   const pe=L.__price&&L.__price[i];if(pe){const [px,py]=project(d.x,0.05,LO.gemZ+CARD_H/2+0.05);pe.style.left=px+'px';pe.style.top=py+'px';}
   const ce=L.__cue&&L.__cue[i];if(ce&&ce.style.display!=='none'){const [cx2,cy2]=project(d.x,0.1,LO.gemZ);ce.style.left=cx2+'px';ce.style.top=cy2+'px';}
   const f=L.__flash[i];if(f){const [fx,fy]=project(d.x,0.6,LO.tileZ);f.style.left=fx+'px';f.style.top=fy+'px';}});
- if(L.__mat&&S3.mats)S3.mats.forEach((M,k)=>{const e=L.__mat[k];if(!e)return;const [x,y]=project(M.g.position.x,0,LO.matZ-LO.matD/2-0.05);e.style.left=x+'px';e.style.top=y+'px';});
+ if(L.__mat&&S3.mats)S3.mats.forEach((M,k)=>{const e=L.__mat[k];if(!e)return;const [x,y]=project(M.g.position.x,0,LO.matZ-LO.matD/2-0.05);e.style.left=x+'px';e.style.top=y+'px';const a2=project(M.g.position.x-M.mw/2,0,LO.matZ),b2=project(M.g.position.x+M.mw/2,0,LO.matZ);e.classList.toggle('tight',Math.abs(b2[0]-a2[0])<118);});
  if(L.__ex){const [x,y]=project((LO.exL+LO.exR)/2,0.05,LO.exZ-1.3);L.__ex.style.left=x+'px';L.__ex.style.top=y+'px';}
  if(L.__dia){const [x,y]=project(LO.diaX,0.05,LO.diceZ+1.05);L.__dia.style.left=x+'px';L.__dia.style.top=y+'px';}
  if(L.__tr)L.__tr.forEach((e,i)=>{const [x,y]=project(LO.trX(i),0.05,LO.trZ+CARD_H/2+0.02);e.style.left=x+'px';e.style.top=y+'px';});
  if(L.__shop)L.__shop.forEach((e,i)=>{const [x,y]=project(LO.shopX(i),0.05,LO.shopZ+CARD_H/2+0.02);e.style.left=x+'px';e.style.top=y+'px';});
+ // 上の情報バーに重なる札は隠す／お宝の必要宝石は札の幅に収める
+ {const top=(S3.hudH||0)+4;[...L.children].forEach(e=>{if(!e.classList.contains('dl'))return;const y=parseFloat(e.style.top);e.style.visibility=(!isNaN(y)&&y<top)?'hidden':'';});
+  if(L.__tr){const a=project(LO.trX(0)-CARD_W/2,0,LO.trZ+CARD_H/2),b=project(LO.trX(0)+CARD_W/2,0,LO.trZ+CARD_H/2),cw=Math.max(40,Math.abs(b[0]-a[0])+6);const tiny=cw<64;L.__tr.forEach(e=>{const pt=e.firstChild;if(pt&&pt.style)pt.style.maxWidth=cw+'px';if(tiny)e.style.visibility='hidden';});}}
  tutPos();
  if(S3.roll&&S3.roll.settled){const ui=document.getElementById('rollui');ui.querySelectorAll('.rl').forEach((e,t)=>{const [x,y]=project(LO.diceX(t),0,LO.diceZ+1.15);e.style.left=x+'px';e.style.top=y+'px';});}}
 function rollUI(on,settled){const el=document.getElementById('rollui');if(!el)return;if(!on){el.className='';el.innerHTML='';return;}
