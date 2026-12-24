@@ -87,7 +87,7 @@ function howHTML(tab){
   ['3',`<b>名誉探窟家</b>`,`お宝を${G?TREASURE_WIN:SETUP.tr}つ`],
   ['4',`<b>宝石成金</b>`,`${coinI}${G?WIN_GOLD:SETUP.gold}枚以上`]],['優先','勝ち方','条件'])+`<p class="mut sm">判定はラウンド終了時。同じラウンドに複数人なら上の順、同じ勝ち方なら数の多い人。</p>`;
  else if(tab==='gem')b=tt(GEMS.map((g,t)=>[gimg(t,22),`<b>${g.n}</b>`,t===DIA?'売れない':`${coinI}目`,t===DIA?'最高の目':'目',gemTot(t)]),['','宝石','価格','重さ','在庫'])+`<p class="mut sm">目＝その宝石の相場ダイスの目。宝石カードは4種が各${DIST_TOTAL}枚（${GEM_CARD_DIST.map(([c,q])=>`×${c}:${q}`).join('・')}）、ダイヤ${DIA_DIST.reduce((a,x)=>a+x[1],0)}枚（${DIA_DIST.map(([c,q])=>`×${c}:${q}`).join('・')}）。</p>`+
-  `<div class="howkey">${gimg(DIA,18)} ダイヤ：お宝の納品で足りない宝石の代わり・市場独占に足せる・ジュエラーでは2個分</div>`+
+  `<div class="howkey">${gimg(DIA,18)} ダイヤ：売れない・お宝の納品には使えない・市場独占に足せる・ジュエラーでは2個分</div>`+
   `<p class="mut sm">${chimg(14)} 宝箱つきの宝石カード（4種の×1に1枚ずつ）を掘り当てると、お宝山札から1枚。</p>`;
  else if(tab==='ground')b=`<p class="mut sm">崩落したときに表になり、効果が出る。恒常効果は場に残る（最大${SLOT_MAX}枚）。</p>`+cl(GROUND_LIST.map(([h,k])=>[im('grf',k,h),GROUND_DEF[k].n,['硬度'+h,GROUND_DEF[k].k==='c'?'恒常':['vein','luck','blessing'].includes(k)?'幸運':'一過性'],GROUND_DEF[k].d]));
  else if(tab==='tool')b=cl(Object.keys(TOOLS).map(k=>{const d=TOOLS[k];return [im('tool',k),d.n,[coinI+d.price,'重さ'+d.w,d.cons?'消耗':'非消耗',TIMING[d.t],d.qty+'枚'],d.d];}))+`<p class="mut sm">直前の道具はマスに置いたときだけ使え、重さが加わる。事前の道具は手元で使い、重さは加わらない。</p>`;

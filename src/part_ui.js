@@ -10,7 +10,7 @@ function showCard(kind,a,b,extra=''){modalAsk({title:'カード',state:{},view:(
 
 function toolCardHTML(c,attrs='',cnt=null){return `<button type="button" ${attrs} aria-label="${TOOLS[c.key].n}"><img src="${artU('tool',c.key)}" alt="">${cnt!=null?`<small class="mut" style="display:block;text-align:center">山札に${cnt}枚</small>`:''}</button>`;}
 // ============ 描画 ============
-let SETUP={gold:25,col:10,tr:3,mono:7,n:3,slots:[{name:'あなた',cpu:false},{name:'ガロ',cpu:true},{name:'ミナ',cpu:true},{name:'ボルト',cpu:true}]};
+let SETUP={gold:26,col:10,tr:3,mono:7,n:3,slots:[{name:'あなた',cpu:false},{name:'ガロ',cpu:true},{name:'ミナ',cpu:true},{name:'ボルト',cpu:true}]};
 let TAB='act',SHEET_MIN=false,BUILT=false;
 function render(){
  if(!G){renderSetup();return;}
@@ -30,7 +30,7 @@ function renderSetup(){
  <div class="lbl">プレイヤー（タップで人間／CPUを切替）</div>
  ${SETUP.slots.slice(0,SETUP.n).map((s,i)=>`<div class="slotrow" style="--pc:${COLORS[i]}"><span class="pdot"></span><input type="text" id="pname${i}" data-chg="sname" data-v="${i}" value="${esc(s.name)}" maxlength="8" aria-label="プレイヤー${i+1}の名前"><button class="btn sm ${s.cpu?'':'on'}" data-act="scpu" data-v="${i}" style="min-width:64px">${s.cpu?'CPU':'人間'}</button>${s.cpu?`<select class="lvsel" data-chg="slv" data-v="${i}" aria-label="CPUの強さ">${['やさしい','ふつう','つよい'].map((l,k)=>`<option value="${k}" ${(s.lvl==null?1:s.lvl)==k?'selected':''}>${l}</option>`).join('')}</select>`:''}</div>`).join('')}
  <div class="lbl">勝利条件の数値（調整用）</div>
- <div class="row wincfg"><select data-chg="sgold" aria-label="宝石成金の金貨">${[20,25,30,35].map(v=>`<option value="${v}" ${SETUP.gold==v?'selected':''}>成金 ${v}枚</option>`).join('')}</select><select data-chg="scol" aria-label="ジュエラーの宝石の数">${[9,10,11,12].map(v=>`<option value="${v}" ${SETUP.col==v?'selected':''}>宝石 ${v}個</option>`).join('')}</select><select data-chg="smono" aria-label="市場独占の数">${[6,7,8].map(v=>`<option value="${v}" ${SETUP.mono==v?'selected':''}>独占 ${v}個</option>`).join('')}</select><select data-chg="str" aria-label="名誉探窟家のお宝の数">${[2,3,4].map(v=>`<option value="${v}" ${SETUP.tr==v?'selected':''}>お宝 ${v}つ</option>`).join('')}</select></div>
+ <div class="row wincfg"><select data-chg="sgold" aria-label="宝石成金の金貨">${[20,23,26,30,35].map(v=>`<option value="${v}" ${SETUP.gold==v?'selected':''}>成金 ${v}枚</option>`).join('')}</select><select data-chg="scol" aria-label="ジュエラーの宝石の数">${[9,10,11,12].map(v=>`<option value="${v}" ${SETUP.col==v?'selected':''}>宝石 ${v}個</option>`).join('')}</select><select data-chg="smono" aria-label="市場独占の数">${[6,7,8].map(v=>`<option value="${v}" ${SETUP.mono==v?'selected':''}>独占 ${v}個</option>`).join('')}</select><select data-chg="str" aria-label="名誉探窟家のお宝の数">${[2,3,4].map(v=>`<option value="${v}" ${SETUP.tr==v?'selected':''}>お宝 ${v}つ</option>`).join('')}</select></div>
  <div class="row" style="margin-top:14px"><button class="btn ghost" data-act="rules">ルール</button><button class="btn primary" data-act="start" style="flex:1">街へ降りる</button></div></div>
  <div class="row" style="justify-content:center;margin-top:12px"><button class="btn sm ${AU.on.bgm?'on':''}" data-act="titlebgm">♪ 音楽 ${AU.on.bgm?'オン':'オフ'}</button><span class="mut sm" id="sndhint">${AU.ctx&&AU.ctx.state==='running'?'':'画面に触れると音楽が流れます'}</span></div>
  <div class="wins"><div><b>市場独占</b>1種類の宝石を${SETUP.mono}個分（ダイヤで補える）</div><div><b>ジュエラー</b>宝石を${SETUP.col}個分（種類は自由・ダイヤは2個分）</div><div><b>宝石成金</b>金貨${SETUP.gold}枚以上</div><div><b>名誉探窟家</b>お宝を${SETUP.tr}つ</div></div></div>`;
@@ -145,7 +145,7 @@ function renderNotice(p){
  if(u.nPick)h+=`<div class="mut sm">ピッキングキット使用中（金庫を無効化）</div>`;
  return h+`<div class="actbar"><button class="btn ghost" data-act="noticeback">やめる</button><button class="btn primary" data-act="nsteal" ${s.types.length?'':'disabled'}>盗む（4面ダイス）</button></div>`;
 }
-const costChips=(cost,p,short)=>{const ok=p&&trShort(p,cost)<=p.gems[DIA];return cost.map((n,t)=>n?`<span class="cc ${p&&p.gems[t]<n?(ok?'wild':'lack'):''}">${gimg(t,16)}${n}</span>`:'').join('')+(!short&&p&&ok&&trShort(p,cost)>0?`<span class="cc wild">（${gimg(DIA,14)}${trShort(p,cost)}で代用）</span>`:'');};
+const costChips=(cost,p,short)=>{const ok=false;return cost.map((n,t)=>n?`<span class="cc ${p&&p.gems[t]<n?(ok?'wild':'lack'):''}">${gimg(t,16)}${n}</span>`:'').join('')+(!short&&p&&ok&&trShort(p,cost)>0?`<span class="cc wild">（${gimg(DIA,14)}${trShort(p,cost)}で代用）</span>`:'');};
 function trPanel(p){const u=G.ui;
  const rows=G.trShow.map((c,i)=>c?`<button class="trc ${canDeliver(p,c)&&!u.delivered?'ok':''}" data-act="trcard" data-v="${i}" data-peek="trf:${c.key}" aria-label="${TREASURES[c.key].n}"><img src="${artU('trf',c.key)}" alt="" draggable="false"><b>${TREASURES[c.key].n}</b><span class="cost">${costChips(TREASURES[c.key].cost,p)}</span></button>`:'').join('');
  return `<div class="lbl mut sm">お宝の納品（1ターンに1回）・${chimg(14)} ${p.treasures.length}/${TREASURE_WIN}${u.delivered?'　<b style="color:var(--gold)">このターンは納品済み</b>':''}</div><div class="trlist ${u.delivered?'done':''}">${rows||'<span class="mut sm">お宝は残っていません</span>'}</div>`;}
@@ -250,7 +250,7 @@ async function handle(a,v){
  if(a==='sheet'){SHEET_MIN=!SHEET_MIN;render();setTimeout(resize3D,300);return;}
  if(a==='ptab'){TAB='pl';SHEET_MIN=false;render();return;}
  if(a==='pinfo'){showPlayer(+v);return;}
- if(a==='nosell'){toast('ダイヤは売れません（お宝の納品や独占に使えます）');return;}
+ if(a==='nosell'){toast('ダイヤは売れません（市場独占やジュエラーに使えます）');return;}
  if(a==='viewtr'){showCard('trf',v);return;}
  if(a==='shopsel'&&!(G&&G.cur!=null&&mine(G.players[G.cur])&&G.ui.mode==='shop')){const c=G.shop[+v];if(c)showCard('tool',c.key,null,'<p class="mut sm" style="text-align:center">自分の「②取引」で購入できます</p>');return;}
  if(a==='trcard'){const i=+v,c=G&&G.trShow[i];if(!c)return;const p=curP(),u=G.ui;
@@ -273,7 +273,7 @@ async function handle(a,v){
   if(r==='buy'&&G.ui.mode==='shop'){if(G.ui.hired){toast('雇用したターンは道具を買えません');return;}await execBuy(p,i);G.ui.bought=true;buzz();render();}return;}
  if(a==='viewtool'){showCard('tool',v);return;}
  if(a==='viewsq'){showDistrict(+v);return;}
- if(a==='gemdie'&&+v===DIA){modalAsk({title:'ダイヤ（ワイルド）',state:{},view:()=>`<div class="cardview"><img src="${artU('gb',DIA)}" alt=""></div><p>ダイヤは<b>どの宝石としても使える</b>特別な宝石です。<br>・<b>売ることはできない</b><br>・重さ：その時いちばん高いダイスの目（今は <b>${G.dice[DIA]}</b>）<br>・お宝の納品：足りない宝石の代わりに渡せる<br>・市場独占：独占したい宝石の数に足せる<br>・ジュエラー：1個で2個分と数える<br>在庫 ${stock(DIA)} / ${DIA_TOTAL}（宝石カードは4枚だけ）</p>${closeBtn()}`,act:()=>({done:1})});return;}
+ if(a==='gemdie'&&+v===DIA){modalAsk({title:'ダイヤ（ワイルド）',state:{},view:()=>`<div class="cardview"><img src="${artU('gb',DIA)}" alt=""></div><p>ダイヤは<b>市場独占でどの宝石の数にも足せる</b>特別な宝石です。<br>・<b>売ることはできない</b><br>・重さ：その時いちばん高いダイスの目（今は <b>${G.dice[DIA]}</b>）<br>・お宝の納品には使えない<br>・市場独占：独占したい宝石の数に足せる<br>・ジュエラー：1個で2個分と数える<br>在庫 ${stock(DIA)} / ${DIA_TOTAL}（宝石カードは4枚だけ）</p>${closeBtn()}`,act:()=>({done:1})});return;}
  if(a==='gemdie'){const t=+v;modalAsk({title:GEMS[t].n,state:{},view:()=>`<div class="cardview"><img src="${artU('gb',t)}" alt=""></div><p>現在のダイス目 <b>${G.dice[t]}</b>：1個の売値も重さも${G.dice[t]}。<br>在庫 ${stock(t)} / ${GEM_TOTAL}${G.scope.has(t)?'<br>相場師の望遠鏡：次のラウンドは2〜4':''}</p>${closeBtn()}`,act:()=>({done:1})});return;}
  if(a==='event'){showCard('ev',G.event.key);return;}
  if(a==='slot'){const c=G.slots[+v];if(c)showCard('grf',c.key,c.h,`<p class="mut sm" style="text-align:center">恒常効果スロットで発動中</p>`);return;}

@@ -13,7 +13,7 @@ const DIST_TOTAL=12;
 const DIA_DIST=[[1,3],[2,1]];                // ダイヤの宝石カード 4枚（売れない）
 const cardDist=t=>t===DIA?DIA_DIST.map(([c,q])=>[c,q/4]):GEM_CARD_DIST.map(([c,q])=>[c,q/DIST_TOTAL]);
 const dsync=(d=G.dice)=>{d[DIA]=Math.max(d[0],d[1],d[2],d[3]);return d;}; // ダイヤ＝最高値
-let WIN_GOLD=25, JEWEL_NEED=10, TREASURE_WIN=3, MONO_NEED=7;
+let WIN_GOLD=26, JEWEL_NEED=10, TREASURE_WIN=3, MONO_NEED=7;
 const TR_SHOW=3; let CHEST_PER=[1,0,0,0]; // 宝箱つき宝石カード：各種の×1カードのうち1枚
 const HAND_MAX=3, PIECE_MAX=5, SLOT_MAX=3, AFTERSHOCK=12, TAX_PER=3;
 const TIMING={before:'事前',pre_reveal:'直前',passive:'常時',alt:'直前（採掘の代わり）',react:'誰かの崩落時'};
@@ -135,7 +135,8 @@ const curP=()=>G&&G.cur!=null?G.players[G.cur]:null;
 const handMax=p=>HAND_MAX+hasTr(p,'pearl');
 const gfB=c=>c.count+(c.chest?'c':'');
 const trShort=(p,cost)=>cost.reduce((s,n,t)=>s+(t===DIA?0:Math.max(0,n-p.gems[t])),0);
-const canDeliver=(p,c)=>!!(c&&trShort(p,TREASURES[c.key].cost)<=p.gems[DIA]);
+// お宝の納品にダイヤは使えない（ダイヤは市場独占・ジュエラー用）
+const canDeliver=(p,c)=>!!(c&&trShort(p,TREASURES[c.key].cost)<=0);
 const guardName=p=>p.tools.some(c=>c.key==='vault')&&!p.vaultOff?'金庫':'氷晶の鏡';
 const hasVault=p=>(p.tools.some(c=>c.key==='vault')&&!p.vaultOff)||hasTr(p,'mirror')>0;
 const ownsVault=p=>p.tools.some(c=>c.key==='vault');
@@ -560,7 +561,7 @@ function cpuMine(p){
   if(lead)for(const k of ['apprentice','seize']){const c=p.tools.find(x=>x.key===k);if(c&&pl.tools.length<pl.pieces&&!pl.tools.some(x=>x.id===c.id)){const t2={...pl,tools:[...pl.tools,{id:c.id,key:k,opt:{target:lead.id}}]};if(cpuEval(p,t2)>0.2)best.act.plan=t2;}}}
  return best.act;
 }
-function trTarget(p){let best=null,bm=1e9;G.trShow.forEach((c,i)=>{if(!c)return;const cost=TREASURES[c.key].cost,miss=Math.max(0,trShort(p,cost)-p.gems[DIA]);if(miss<bm){bm=miss;best={c,i,cost,miss};}});return best;}
+function trTarget(p){let best=null,bm=1e9;G.trShow.forEach((c,i)=>{if(!c)return;const cost=TREASURES[c.key].cost,miss=trShort(p,cost);if(miss<bm){bm=miss;best={c,i,cost,miss};}});return best;}
 function trKeen(p){return p.strat==='treasure'||p.treasures.length>=1;}
 async function cpuDeliver(p){
  const opts=G.trShow.map((c,i)=>({c,i})).filter(o=>canDeliver(p,o.c));if(!opts.length)return;
@@ -581,7 +582,7 @@ function cpuSell(p){
  if(jeweler){if(p.gold>=3)return;const t=order.find(x=>p.gems[x]>0);if(t!=null){sell[t]=1;execSell(p,sell);}return;}
  const tg=trKeen(p)?trTarget(p):null;
  for(const t of order){
-  let keep=0;if(t===monoT)keep=99;if(tg)keep=Math.max(keep,t===DIA?trShort(p,tg.cost):tg.cost[t]);
+  let keep=0;if(t===monoT)keep=99;if(tg&&t!==DIA)keep=Math.max(keep,tg.cost[t]);
   const avail=Math.max(0,p.gems[t]-keep),v=G.dice[t];
   let want=v>=3?avail:v===2?(p.gold<6||avail>3?avail:0):(avail>4?avail-4:0);
   want=Math.min(want,lim-n);sell[t]=want;n+=want;
